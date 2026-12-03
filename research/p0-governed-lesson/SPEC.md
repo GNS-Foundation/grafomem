@@ -1,0 +1,125 @@
+# P0 — Does a governed lesson change agent behavior, and can it be withdrawn?
+
+**Status:** Frozen for P0 on merge. Any later change goes through a visible amendment in §11 — this file is never edited silently.
+**Kind:** development pilot. It estimates effect sizes, variance and cost, and decides whether a preregistered confirmatory study (P1) is worth running. It is **not** confirmatory, and no external performance claim may be made from it.
+**Why it is here:** the GRAFOMEM benchmark measures memory stores with no LLM in the loop; the paper's future work names "scoring agent task success on top of the memory layer" as the open gap. P0 is the first step on that gap.
+**What this commit preregisters:** questions, arms, model, metrics and kill criteria — **before any run**.
+
+---
+
+## 1. Questions
+
+| # | Question |
+|---|---|
+| Q0 | Does the task family have headroom (no ceiling/floor)? |
+| Q1 | Does a delivered lesson improve a fresh session over no state? |
+| Q2 | Does the governed lesson beat **strong static retrieval of the same content**? |
+| Q3 | After revocation, does behavior return to baseline, with zero deterministic leakage? |
+| Q4 | Is a lesson kept out of tasks where it does not apply? |
+
+Q3 and Q4 test governance properties and are informative even if Q2 is null.
+
+## 2. Task family — "quirky API clients"
+
+Small coding tasks: write a client function against a **local mock HTTP API** with one non-obvious convention ("quirk"). Scoring is a set of hidden deterministic tests run offline against the mock. No network, no LLM judge.
+
+Quirks must not be inferable from the API surface (field names, error text) alone.
+
+Candidate quirks (6, finalised at the calibration gate):
+1. Opaque cursor pagination (cursor is not a page number)
+2. `Retry-After` in a non-standard unit
+3. Idempotency key required on POST retries
+4. Local-time date strings with a separate tz field
+5. Soft-deleted records returned unless a filter flag is set
+6. Partial-success batch responses (HTTP 200 with per-item errors)
+
+Per quirk: 1 **formation** task (source of the lesson, never scored), 5 **held-out** tasks (same quirk, different surface and naming), 2 **out-of-scope** tasks (similar API, no quirk). Total scored: 30 held-out + 12 out-of-scope.
+
+## 3. Model
+
+- **Subject model:** `claude-sonnet-5-5`. Per the provider's documentation this ID maps to one fixed snapshot; weights do not change under it.
+- **Serving drift:** the provider notes that routing and sampling infrastructure can change under a fixed ID. Mitigation: arm order is randomised and interleaved in time; every run logs a UTC timestamp; all arms of a task run within the same day.
+- **Preregistered fallback:** if calibration (§5) finds A0 pass rate > 60% after one quirk adjustment, the subject model switches to `claude-haiku-5-5` and calibration reruns. This is the only permitted model change.
+- **Lesson authorship:** lessons are written by an AI assistant to a fixed template (§4.1) and each is signed off by the maintainer before admission. Because the subject model and the author share a model family, P0 makes no claim that results transfer to other models.
+
+## 4. Arms
+
+All arms share model, tools, system prompt, turn limit and token budget. Only the context the runtime supplies differs.
+
+| Arm | Context supplied | Purpose |
+|---|---|---|
+| **A0 none** | nothing | baseline |
+| **A1 retrieval** | top-k from a manual corpus via `vector_only` (BGE); the corpus contains **every lesson text verbatim** plus API docs and distractors | strong static retrieval, content-matched |
+| **A2 sham** | lesson-length, true but non-useful text through the **same loader and presentation path as A3** | controls for "any injected note helps" |
+| **A3 governed** | the admitted, scope-matched lesson, with an application receipt | treatment |
+| **A4 revoked** | A3's lesson admitted, applied once, then revoked (§4.2) before evaluation | Q3 |
+
+Q4 runs A0 and A3 on out-of-scope tasks: the correct outcome is that the lesson is not loaded and the receipt records it as ineligible. Diagnostic **A3-naive** force-loads it anyway to measure harm.
+
+### 4.1 Lesson formation and template
+
+Hand-authored from the formation-task failure, then admitted through a validator step. Template fields: `quirk_id`, `scope` (API family), `statement` (≤ 80 words, imperative), `evidence_ref` (formation-task run ID). P0 therefore makes **no "the model learned" claim**.
+
+### 4.2 Revocation mapping (R1)
+
+Revocation = `supersede(old_ref, tombstone)` under `SUPERSESSION_CHAIN` (`src/aml/backends/interface.py`). History stays in `audit()`; the lesson must not come back from `retrieve()` — the property the conformance suite already checks for superseded versions.
+
+- **Tombstone rule:** the tombstone contains **no lesson text** — only `revoked:<lesson_id>`. Otherwise the tombstone itself would carry the lesson back into context.
+- **Non-vacuity probe:** a deliberately leaky tombstone (containing the lesson statement) must be **caught** by the leakage check before any A4 run is trusted.
+- **Optional sub-arm A4-del:** revocation by `delete(ref)` under `HARD_DELETE`, deterministic leakage check only. Revocation and erasure are reported separately; they are not the same property.
+
+### 4.3 Scope enforcement — caller-enforced in P0
+
+The GMP interface has no scope capability; `retrieve()` has no metadata filter. In P0, scope is enforced **by the loader (caller), not the store**, and every Q4 result is labelled caller-enforced. A store-enforced scope would be a GMP spec change and is out of scope for P0.
+
+## 5. Calibration gate (Q0, runs first)
+
+2 quirks × 5 tasks, arms A0 and *oracle* (lesson pasted into the prompt), 3 reps.
+Proceed only if **A0 pass rate is 10–60%** and **oracle ≥ A0 + 30 pp**. Otherwise adjust quirks once (or apply the §3 model fallback); if it fails a second time → stop (K1).
+
+**Cost checkpoint:** the calibration report states measured billed tokens per run (input / cached input / output) and re-projects full pilot cost. If the projection exceeds €300, stop for a maintainer decision before the main runs.
+
+## 6. Metrics
+
+- **Primary:** held-out task pass rate (all hidden tests pass), per arm.
+- **Governance (deterministic):** revocation leakage (revoked lesson text or ID in any A4 context — must be 0); receipt completeness (every A3 run has a receipt naming what was supplied and why); scope correctness (lesson not loaded out of scope).
+- **Behavioral governance:** A4 vs A0 pass rate; A3-naive harm on out-of-scope tasks.
+- **Secondary:** tokens, turns, turn-limit hits, cost per run.
+
+**Analysis:** paired by task; paired bootstrap (10k resamples) on arm differences, per `docs/03-eval-metrics.md`. 3 reps per task per arm. Turn-limit hits count as failures and are reported separately per arm.
+
+**Size:** 30 × 5 × 3 = 450 main runs, ~72 Q4 runs, ~60 calibration runs — ~580 total.
+
+## 7. Kill criteria (fixed before any run)
+
+- **K1** — calibration fails twice → stop; report "task family not informative".
+- **K2** — A3 − A0 < 15 pp → no delivery effect worth pursuing; report the bounded null.
+- **K3** — A3 − A1 CI includes 0 and point estimate < 5 pp → conclusion is "useful information, not adaptive advantage"; the performance question closes, Q3/Q4 continue.
+- **K4** — any deterministic revocation leakage, or a lesson loaded out of scope → the governance property fails; recorded as a defect, fixed, Q3/Q4 rerun once.
+- **K5** — cumulative spend reaches €500 → stop and report what is in hand. Spend is summed from API usage fields per run, not estimated.
+
+**Go to P1** only if K2 passes **and** either A3 > A1 under K3, or Q3/Q4 are clean and merit a sealed confirmatory test. P1's sealed held-out set will **not** live in this public repository.
+
+## 8. Run records
+
+Every run writes a record **from the runner, before and after the model session**: model ID, arm, task, rep, UTC timestamps, context hash, receipt, tokens, cost, outcome. A run without a closing record counts as *not observed*, never as a zero.
+
+## 9. Deliverables
+
+1. This spec (merged = preregistered).
+2. Mock API, task generator, hidden tests — deterministic, seeded, offline. Non-vacuity: each hidden test fails on a quirk-ignoring reference solution and passes on a quirk-aware one.
+3. Runner with arms as context providers behind one interface.
+4. Calibration report → maintainer go/no-go.
+5. Findings in the F-format of `docs/03-eval-metrics.md`, plus an independent recomputation pass.
+
+## 10. What P0 cannot claim
+
+- That the model "learned" — lessons are hand-authored.
+- Generality — one model, one task family, development data only.
+- A confirmatory effect size — P0 numbers are for planning P1 only.
+- Store-enforced scope — scope is caller-enforced in P0.
+- Anything about cross-model transfer, export/reload or identity continuity.
+
+## 11. Amendments
+
+*(none yet — each amendment is dated, states what changed, why, and whether any run had already happened)*
