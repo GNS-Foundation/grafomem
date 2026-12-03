@@ -15,6 +15,15 @@ p0/reference.py   reference clients used only to prove the checks are not vacuou
 p0/verify.py      the non-vacuity verifier
 p0/build.py       writes the frozen files in corpus/
 corpus/           manifest.json + prompts/<display_id>.md (committed; CI checks they equal a fresh build)
+
+p0/agent.py       one run: fresh model session on one task under one arm, then the hidden check
+p0/model.py       Anthropic Messages API client (urllib only) and a scripted FakeModel for tests
+p0/tools.py       the model's two tools: write_file, run_python
+p0/_sandbox.py    run_python wrapper: network to loopback only (a guard against accidents, not a security boundary)
+p0/context.py     arm context providers; same channel for every arm (only A0 exists until the lessons PR)
+p0/records.py     append-only ledger: `open` before the session, `close` after (SPEC §8)
+p0/pricing.py     prices (source + date in the file) and the €500 / €300 spend rules
+p0/run.py         CLI: `formation`, `status`
 ```
 
 ## What "non-vacuous" means here
@@ -46,9 +55,28 @@ python -m p0.verify                # per-task table
 python -m p0.build                 # regenerate corpus/ (CI fails if it differs from what is committed)
 ```
 
+## Runner (SPEC §3, §6–§8)
+
+Limits fixed before any run: **12 model responses** and **60,000 billed tokens** per run. A run stopped by either counts as a failure; the hidden check on the partial solution is recorded as a diagnostic only.
+
+- Every run writes an `open` record before the model session and a `close` record after. A run with no `close` is *not observed*. For the spend cap it counts at its worst case (every capped token at the output price), never at zero.
+- No run starts once recorded spend reaches €500 (K5). USD is counted 1:1 as EUR, which overstates spend.
+- Provider failures after retries close the run as `provider_error`: infra, not scored.
+- The API key is read from `ANTHROPIC_API_KEY` only. A test checks it never appears in any record, transcript or `repr`.
+- `tests/probe_runner_guards.py` breaks each guard in a scratch copy and checks its test goes red (sandbox, turn limit, token cap, budget, unobserved-run spend, key leak, turn-limit scoring, path escape, A0 context).
+
+```bash
+python -m p0.run formation --out runs/formation --dry-run   # fake model, no key, no spend
+python -m p0.run formation --out runs/formation             # 6 real A0 runs (needs ANTHROPIC_API_KEY)
+python -m p0.run status --out runs/formation
+```
+
+`runs/` is git-ignored. Run data is published with the findings, not committed run by run.
+
 ## Known limits (honest list)
 
 - Every check, reference client and mock is public. That is acceptable for a development pilot. P1's sealed held-out set will not live here.
 - The quirks are **designed**, not collected from real APIs.
 - The retry family uses real wall-clock waits (1–3 s per graded run).
+- Sampling uses the API default temperature; the 3 reps per arm (SPEC §6) carry the variance.
 - Whether the quirks give headroom for the subject model (A0 pass rate 10–60%) is unknown until the calibration gate (SPEC §5).
