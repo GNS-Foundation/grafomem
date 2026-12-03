@@ -1,0 +1,34 @@
+"""Probe: break each runner guard in a scratch copy and confirm its test goes red, then restore.
+Run from research/p0-governed-lesson:  python tests/probe_runner_guards.py
+Not collected by pytest (file name does not start with test_)."""
+import subprocess, sys, shutil, pathlib
+import tempfile, os
+src = pathlib.Path(__file__).resolve().parent.parent
+tmp = pathlib.Path(tempfile.mkdtemp()) / 'p0'
+shutil.copytree(src, tmp, ignore=shutil.ignore_patterns('__pycache__', 'runs'))
+os.chdir(tmp)
+root = pathlib.Path('.')
+M = [
+ ("sandbox wrapper off", "p0/tools.py", 'str(SANDBOX), str(snip)', 'str(snip)', "test_sandbox_blocks_non_loopback"),
+ ("turn limit off", "p0/agent.py", "if turns >= turn_limit:", "if False:", "test_turn_limit_counts"),
+ ("token cap off", "p0/agent.py", "if billed_tokens(usage_tot) > token_cap:", "if False:", "test_token_cap"),
+ ("budget check off", "p0/agent.py", "    ledger.check_budget()\n", "", "test_budget_refuses"),
+ ("unclosed counted as zero", "p0/records.py", "usd += worst_case_run_usd(", "usd += 0*worst_case_run_usd(", "test_crash_leaves"),
+ ("key written to record", "p0/agent.py", '"model": model_id,', '"model": model_id, "k": getattr(model, "_key", ""),', "test_real_client_end_to_end"),
+ ("turn-limit scored as pass", "p0/agent.py", 'passed, reason = False, f"{stop} (counts', 'passed, reason = o.passed, f"{stop} (counts', "test_turn_limit_counts"),
+ ("path escape allowed", "p0/tools.py", 'raise ValueError("path escapes the working directory")', 'pass', "test_write_file_cannot_escape"),
+ ("context leaks into A0", "p0/context.py", 'return None, {"arm": self.arm', 'return "hint", {"arm": self.arm', "test_a0_adds_nothing"),
+]
+ok = True
+for name, f, old, new, test in M:
+    p = root / f; orig = p.read_text()
+    assert old in orig, (name, old)
+    p.write_text(orig.replace(old, new, 1))
+    r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "-q", "-p", "no:cacheprovider", "-k", test], capture_output=True, text=True)
+    p.write_text(orig)
+    red = r.returncode != 0
+    ok &= red
+    print(("RED  (caught)" if red else "GREEN (MISSED)"), "-", name)
+r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True)
+print("restored:", r.stdout.strip().splitlines()[-1])
+sys.exit(0 if ok else 1)
