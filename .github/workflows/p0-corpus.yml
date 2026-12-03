@@ -1,0 +1,43 @@
+name: P0 corpus
+
+# Task set for the P0 governed-lesson pilot (research/p0-governed-lesson/SPEC.md §9.2).
+# Standard library + pytest only; no services, no network beyond 127.0.0.1, no API keys.
+
+on:
+  push:
+    branches: [main]
+    paths: ["research/p0-governed-lesson/**", ".github/workflows/p0-corpus.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["research/p0-governed-lesson/**", ".github/workflows/p0-corpus.yml"]
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pytest
+        run: python -m pip install pytest
+
+      - name: Non-vacuity, frozen files, prompt hygiene, probes
+        working-directory: research/p0-governed-lesson
+        run: python -m pytest tests -q
+
+      - name: Verifier report
+        working-directory: research/p0-governed-lesson
+        run: python -m p0.verify --out verify-report.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p0-verify-report-${{ matrix.python-version }}
+          path: research/p0-governed-lesson/verify-report.json

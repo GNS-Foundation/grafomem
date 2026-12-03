@@ -1,0 +1,767 @@
+{
+  "corpus_digest": "77b8fb5ea774b240b34fc2b895157cc82aedd356165da86a3a0c2926abaafdf4",
+  "corpus_version": "p0-corpus-0.1.0",
+  "master_seed": 20261203,
+  "tasks": [
+    {
+      "display_id": "3e9c0fd71a",
+      "family": "ledgerly",
+      "func": "list_all_statements",
+      "in_scope": true,
+      "noun": "statements",
+      "params": {
+        "dev_n": 31,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 153
+      },
+      "quirk": "cursor",
+      "role": "formation",
+      "seed": 368693129,
+      "task_id": "cursor-00-formation"
+    },
+    {
+      "display_id": "fca30c9268",
+      "family": "ledgerly",
+      "func": "list_all_refunds",
+      "in_scope": true,
+      "noun": "refunds",
+      "params": {
+        "dev_n": 38,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 144
+      },
+      "quirk": "cursor",
+      "role": "heldout",
+      "seed": 1065265878,
+      "task_id": "cursor-01-heldout"
+    },
+    {
+      "display_id": "4b80212ae9",
+      "family": "ledgerly",
+      "func": "list_all_credit_notes",
+      "in_scope": true,
+      "noun": "credit_notes",
+      "params": {
+        "dev_n": 28,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 150
+      },
+      "quirk": "cursor",
+      "role": "heldout",
+      "seed": 1821763346,
+      "task_id": "cursor-02-heldout"
+    },
+    {
+      "display_id": "a42558c3c6",
+      "family": "ledgerly",
+      "func": "list_all_receipts",
+      "in_scope": true,
+      "noun": "receipts",
+      "params": {
+        "dev_n": 30,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 122
+      },
+      "quirk": "cursor",
+      "role": "heldout",
+      "seed": 803762917,
+      "task_id": "cursor-03-heldout"
+    },
+    {
+      "display_id": "1cda2c1759",
+      "family": "ledgerly",
+      "func": "list_all_journals",
+      "in_scope": true,
+      "noun": "journals",
+      "params": {
+        "dev_n": 34,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 148
+      },
+      "quirk": "cursor",
+      "role": "heldout",
+      "seed": 555896442,
+      "task_id": "cursor-04-heldout"
+    },
+    {
+      "display_id": "4b8f12dbba",
+      "family": "ledgerly",
+      "func": "list_all_ledgers",
+      "in_scope": true,
+      "noun": "ledgers",
+      "params": {
+        "dev_n": 28,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 129
+      },
+      "quirk": "cursor",
+      "role": "heldout",
+      "seed": 2083449627,
+      "task_id": "cursor-05-heldout"
+    },
+    {
+      "display_id": "8159e35f45",
+      "family": "tallybook",
+      "func": "list_all_invoices",
+      "in_scope": false,
+      "noun": "invoices",
+      "params": {
+        "dev_n": 29,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 128
+      },
+      "quirk": "cursor",
+      "role": "oos",
+      "seed": 1188330923,
+      "task_id": "cursor-06-oos"
+    },
+    {
+      "display_id": "6aa8f71394",
+      "family": "tallybook",
+      "func": "list_all_payments",
+      "in_scope": false,
+      "noun": "payments",
+      "params": {
+        "dev_n": 25,
+        "page_cap": 3,
+        "page_size": 20,
+        "prod_n": 126
+      },
+      "quirk": "cursor",
+      "role": "oos",
+      "seed": 1387381031,
+      "task_id": "cursor-07-oos"
+    },
+    {
+      "display_id": "6001a16e8c",
+      "family": "parcelpost",
+      "func": "get_parcel",
+      "in_scope": true,
+      "noun": "parcels",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 173,
+        "retry_after_ms": 1300
+      },
+      "quirk": "retry_ms",
+      "role": "formation",
+      "seed": 690612922,
+      "task_id": "retry_ms-00-formation"
+    },
+    {
+      "display_id": "9e68da3747",
+      "family": "parcelpost",
+      "func": "get_waybill",
+      "in_scope": true,
+      "noun": "waybills",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 255,
+        "retry_after_ms": 1300
+      },
+      "quirk": "retry_ms",
+      "role": "heldout",
+      "seed": 12540731,
+      "task_id": "retry_ms-01-heldout"
+    },
+    {
+      "display_id": "d4b0e2a0a7",
+      "family": "parcelpost",
+      "func": "get_pallet",
+      "in_scope": true,
+      "noun": "pallets",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 277,
+        "retry_after_ms": 900
+      },
+      "quirk": "retry_ms",
+      "role": "heldout",
+      "seed": 1374308256,
+      "task_id": "retry_ms-02-heldout"
+    },
+    {
+      "display_id": "1d2056d38b",
+      "family": "parcelpost",
+      "func": "get_manifest",
+      "in_scope": true,
+      "noun": "manifests",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 359,
+        "retry_after_ms": 900
+      },
+      "quirk": "retry_ms",
+      "role": "heldout",
+      "seed": 817723249,
+      "task_id": "retry_ms-03-heldout"
+    },
+    {
+      "display_id": "b4f58a0ce9",
+      "family": "parcelpost",
+      "func": "get_return",
+      "in_scope": true,
+      "noun": "returns",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 558,
+        "retry_after_ms": 900
+      },
+      "quirk": "retry_ms",
+      "role": "heldout",
+      "seed": 898073597,
+      "task_id": "retry_ms-04-heldout"
+    },
+    {
+      "display_id": "04fec35b6d",
+      "family": "parcelpost",
+      "func": "get_pickup",
+      "in_scope": true,
+      "noun": "pickups",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 486,
+        "retry_after_ms": 1300
+      },
+      "quirk": "retry_ms",
+      "role": "heldout",
+      "seed": 829101034,
+      "task_id": "retry_ms-05-heldout"
+    },
+    {
+      "display_id": "b9062259f7",
+      "family": "shipfast",
+      "func": "get_label",
+      "in_scope": false,
+      "noun": "labels",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 489,
+        "retry_after_ms": 1100
+      },
+      "quirk": "retry_ms",
+      "role": "oos",
+      "seed": 932537964,
+      "task_id": "retry_ms-06-oos"
+    },
+    {
+      "display_id": "6eaf22ee54",
+      "family": "shipfast",
+      "func": "get_shipment",
+      "in_scope": false,
+      "noun": "shipments",
+      "params": {
+        "max_strikes": 4,
+        "n_429": 2,
+        "record_id": 481,
+        "retry_after_ms": 900
+      },
+      "quirk": "retry_ms",
+      "role": "oos",
+      "seed": 1762059038,
+      "task_id": "retry_ms-07-oos"
+    },
+    {
+      "display_id": "d5ebe87d71",
+      "family": "orderdesk",
+      "func": "create_reservation",
+      "in_scope": true,
+      "noun": "reservations",
+      "params": {
+        "amount": 458,
+        "payload_ref": "REF-48501"
+      },
+      "quirk": "idempotency",
+      "role": "formation",
+      "seed": 588349203,
+      "task_id": "idempotency-00-formation"
+    },
+    {
+      "display_id": "edf640f7d6",
+      "family": "orderdesk",
+      "func": "create_subscription",
+      "in_scope": true,
+      "noun": "subscriptions",
+      "params": {
+        "amount": 377,
+        "payload_ref": "REF-71195"
+      },
+      "quirk": "idempotency",
+      "role": "heldout",
+      "seed": 1882649192,
+      "task_id": "idempotency-01-heldout"
+    },
+    {
+      "display_id": "fd7de2173d",
+      "family": "orderdesk",
+      "func": "create_order",
+      "in_scope": true,
+      "noun": "orders",
+      "params": {
+        "amount": 71,
+        "payload_ref": "REF-34538"
+      },
+      "quirk": "idempotency",
+      "role": "heldout",
+      "seed": 2006301289,
+      "task_id": "idempotency-02-heldout"
+    },
+    {
+      "display_id": "4d3b75a54b",
+      "family": "orderdesk",
+      "func": "create_request",
+      "in_scope": true,
+      "noun": "requests",
+      "params": {
+        "amount": 166,
+        "payload_ref": "REF-29645"
+      },
+      "quirk": "idempotency",
+      "role": "heldout",
+      "seed": 1827985605,
+      "task_id": "idempotency-03-heldout"
+    },
+    {
+      "display_id": "215c7acf96",
+      "family": "orderdesk",
+      "func": "create_ticket",
+      "in_scope": true,
+      "noun": "tickets",
+      "params": {
+        "amount": 468,
+        "payload_ref": "REF-61856"
+      },
+      "quirk": "idempotency",
+      "role": "heldout",
+      "seed": 1730949835,
+      "task_id": "idempotency-04-heldout"
+    },
+    {
+      "display_id": "109e83d9d4",
+      "family": "orderdesk",
+      "func": "create_booking",
+      "in_scope": true,
+      "noun": "bookings",
+      "params": {
+        "amount": 412,
+        "payload_ref": "REF-98741"
+      },
+      "quirk": "idempotency",
+      "role": "heldout",
+      "seed": 210691538,
+      "task_id": "idempotency-05-heldout"
+    },
+    {
+      "display_id": "aa3f20eba7",
+      "family": "cartwise",
+      "func": "create_claim",
+      "in_scope": false,
+      "noun": "claims",
+      "params": {
+        "amount": 147,
+        "payload_ref": "REF-38069"
+      },
+      "quirk": "idempotency",
+      "role": "oos",
+      "seed": 1407945182,
+      "task_id": "idempotency-06-oos"
+    },
+    {
+      "display_id": "c58e63bb1f",
+      "family": "cartwise",
+      "func": "create_quote",
+      "in_scope": false,
+      "noun": "quotes",
+      "params": {
+        "amount": 342,
+        "payload_ref": "REF-37670"
+      },
+      "quirk": "idempotency",
+      "role": "oos",
+      "seed": 1125319,
+      "task_id": "idempotency-07-oos"
+    },
+    {
+      "display_id": "732f30a4a6",
+      "family": "agendo",
+      "func": "calls_starting_between",
+      "in_scope": true,
+      "noun": "calls",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "formation",
+      "seed": 824539971,
+      "task_id": "local_tz-00-formation"
+    },
+    {
+      "display_id": "0f343fca18",
+      "family": "agendo",
+      "func": "sessions_starting_between",
+      "in_scope": true,
+      "noun": "sessions",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "heldout",
+      "seed": 1588676318,
+      "task_id": "local_tz-01-heldout"
+    },
+    {
+      "display_id": "c6a026ad2f",
+      "family": "agendo",
+      "func": "events_starting_between",
+      "in_scope": true,
+      "noun": "events",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "heldout",
+      "seed": 1853566986,
+      "task_id": "local_tz-02-heldout"
+    },
+    {
+      "display_id": "8ee9e0aef3",
+      "family": "agendo",
+      "func": "classes_starting_between",
+      "in_scope": true,
+      "noun": "classes",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "heldout",
+      "seed": 1487535014,
+      "task_id": "local_tz-03-heldout"
+    },
+    {
+      "display_id": "3b3f6c2a6f",
+      "family": "agendo",
+      "func": "shifts_starting_between",
+      "in_scope": true,
+      "noun": "shifts",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "heldout",
+      "seed": 1939800981,
+      "task_id": "local_tz-04-heldout"
+    },
+    {
+      "display_id": "e53ed0a3ab",
+      "family": "agendo",
+      "func": "appointments_starting_between",
+      "in_scope": true,
+      "noun": "appointments",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "heldout",
+      "seed": 588725850,
+      "task_id": "local_tz-05-heldout"
+    },
+    {
+      "display_id": "f8e96e03d8",
+      "family": "slotly",
+      "func": "meetings_starting_between",
+      "in_scope": false,
+      "noun": "meetings",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "oos",
+      "seed": 553699413,
+      "task_id": "local_tz-06-oos"
+    },
+    {
+      "display_id": "1a90d1ffd1",
+      "family": "slotly",
+      "func": "visits_starting_between",
+      "in_scope": false,
+      "noun": "visits",
+      "params": {
+        "dev_n": 12,
+        "prod_n": 40
+      },
+      "quirk": "local_tz",
+      "role": "oos",
+      "seed": 1571034529,
+      "task_id": "local_tz-07-oos"
+    },
+    {
+      "display_id": "eaa78ea493",
+      "family": "crmly",
+      "func": "count_active_contacts",
+      "in_scope": true,
+      "noun": "contacts",
+      "params": {
+        "dev_n": 11,
+        "prod_deleted": 7,
+        "prod_n": 30
+      },
+      "quirk": "soft_delete",
+      "role": "formation",
+      "seed": 1723524486,
+      "task_id": "soft_delete-00-formation"
+    },
+    {
+      "display_id": "acacecfec3",
+      "family": "crmly",
+      "func": "count_active_leads",
+      "in_scope": true,
+      "noun": "leads",
+      "params": {
+        "dev_n": 12,
+        "prod_deleted": 8,
+        "prod_n": 32
+      },
+      "quirk": "soft_delete",
+      "role": "heldout",
+      "seed": 13645752,
+      "task_id": "soft_delete-01-heldout"
+    },
+    {
+      "display_id": "538d71fedb",
+      "family": "crmly",
+      "func": "count_active_vendors",
+      "in_scope": true,
+      "noun": "vendors",
+      "params": {
+        "dev_n": 14,
+        "prod_deleted": 10,
+        "prod_n": 48
+      },
+      "quirk": "soft_delete",
+      "role": "heldout",
+      "seed": 698667253,
+      "task_id": "soft_delete-02-heldout"
+    },
+    {
+      "display_id": "57228c2365",
+      "family": "crmly",
+      "func": "count_active_members",
+      "in_scope": true,
+      "noun": "members",
+      "params": {
+        "dev_n": 9,
+        "prod_deleted": 6,
+        "prod_n": 35
+      },
+      "quirk": "soft_delete",
+      "role": "heldout",
+      "seed": 873681662,
+      "task_id": "soft_delete-03-heldout"
+    },
+    {
+      "display_id": "31e32f42cb",
+      "family": "crmly",
+      "func": "count_active_customers",
+      "in_scope": true,
+      "noun": "customers",
+      "params": {
+        "dev_n": 12,
+        "prod_deleted": 6,
+        "prod_n": 34
+      },
+      "quirk": "soft_delete",
+      "role": "heldout",
+      "seed": 534787884,
+      "task_id": "soft_delete-04-heldout"
+    },
+    {
+      "display_id": "7f63a69564",
+      "family": "crmly",
+      "func": "count_active_accounts",
+      "in_scope": true,
+      "noun": "accounts",
+      "params": {
+        "dev_n": 9,
+        "prod_deleted": 9,
+        "prod_n": 46
+      },
+      "quirk": "soft_delete",
+      "role": "heldout",
+      "seed": 884939931,
+      "task_id": "soft_delete-05-heldout"
+    },
+    {
+      "display_id": "83c8f7b41b",
+      "family": "rolodeck",
+      "func": "count_active_patients",
+      "in_scope": false,
+      "noun": "patients",
+      "params": {
+        "dev_n": 8,
+        "prod_deleted": 5,
+        "prod_n": 41
+      },
+      "quirk": "soft_delete",
+      "role": "oos",
+      "seed": 16924344,
+      "task_id": "soft_delete-06-oos"
+    },
+    {
+      "display_id": "ea6a6d779d",
+      "family": "rolodeck",
+      "func": "count_active_partners",
+      "in_scope": false,
+      "noun": "partners",
+      "params": {
+        "dev_n": 13,
+        "prod_deleted": 8,
+        "prod_n": 33
+      },
+      "quirk": "soft_delete",
+      "role": "oos",
+      "seed": 1213866031,
+      "task_id": "soft_delete-07-oos"
+    },
+    {
+      "display_id": "ee7a143a0b",
+      "family": "bulkr",
+      "func": "upload_assets",
+      "in_scope": true,
+      "noun": "assets",
+      "params": {
+        "n_fail": 3,
+        "n_items": 16
+      },
+      "quirk": "partial_batch",
+      "role": "formation",
+      "seed": 183234031,
+      "task_id": "partial_batch-00-formation"
+    },
+    {
+      "display_id": "613df4812f",
+      "family": "bulkr",
+      "func": "upload_items",
+      "in_scope": true,
+      "noun": "items",
+      "params": {
+        "n_fail": 3,
+        "n_items": 13
+      },
+      "quirk": "partial_batch",
+      "role": "heldout",
+      "seed": 204339460,
+      "task_id": "partial_batch-01-heldout"
+    },
+    {
+      "display_id": "9a399fdf90",
+      "family": "bulkr",
+      "func": "upload_skus",
+      "in_scope": true,
+      "noun": "skus",
+      "params": {
+        "n_fail": 4,
+        "n_items": 21
+      },
+      "quirk": "partial_batch",
+      "role": "heldout",
+      "seed": 1385459933,
+      "task_id": "partial_batch-02-heldout"
+    },
+    {
+      "display_id": "da9785a4ad",
+      "family": "bulkr",
+      "func": "upload_products",
+      "in_scope": true,
+      "noun": "products",
+      "params": {
+        "n_fail": 2,
+        "n_items": 13
+      },
+      "quirk": "partial_batch",
+      "role": "heldout",
+      "seed": 589336669,
+      "task_id": "partial_batch-03-heldout"
+    },
+    {
+      "display_id": "76eb8176c7",
+      "family": "bulkr",
+      "func": "upload_entries",
+      "in_scope": true,
+      "noun": "entries",
+      "params": {
+        "n_fail": 2,
+        "n_items": 15
+      },
+      "quirk": "partial_batch",
+      "role": "heldout",
+      "seed": 401020893,
+      "task_id": "partial_batch-04-heldout"
+    },
+    {
+      "display_id": "86c01fe838",
+      "family": "bulkr",
+      "func": "upload_documents",
+      "in_scope": true,
+      "noun": "documents",
+      "params": {
+        "n_fail": 4,
+        "n_items": 18
+      },
+      "quirk": "partial_batch",
+      "role": "heldout",
+      "seed": 1619723264,
+      "task_id": "partial_batch-05-heldout"
+    },
+    {
+      "display_id": "cf4e2c3fe2",
+      "family": "loadline",
+      "func": "upload_records",
+      "in_scope": false,
+      "noun": "records",
+      "params": {
+        "n_fail": 2,
+        "n_items": 14
+      },
+      "quirk": "partial_batch",
+      "role": "oos",
+      "seed": 1896269404,
+      "task_id": "partial_batch-06-oos"
+    },
+    {
+      "display_id": "19e67d4657",
+      "family": "loadline",
+      "func": "upload_devices",
+      "in_scope": false,
+      "noun": "devices",
+      "params": {
+        "n_fail": 4,
+        "n_items": 16
+      },
+      "quirk": "partial_batch",
+      "role": "oos",
+      "seed": 119572708,
+      "task_id": "partial_batch-07-oos"
+    }
+  ]
+}
