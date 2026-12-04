@@ -6,6 +6,7 @@ adversarial, and P0 claims nothing stronger (SPEC §2: no network beyond the loc
 """
 
 import ipaddress
+import os
 import runpy
 import socket
 import sys
@@ -55,4 +56,7 @@ socket.getaddrinfo = _gai
 if __name__ == "__main__":
     script = sys.argv[1]
     sys.argv = sys.argv[1:]
+    # `python -I` leaves the working directory off sys.path; put it back so the model's
+    # code can `import solution` (Amendment 1: this cost a turn in 5 of 6 formation runs).
+    sys.path.insert(0, os.getcwd())
     runpy.run_path(script, run_name="__main__")

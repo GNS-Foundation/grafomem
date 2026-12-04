@@ -66,6 +66,51 @@ def test_prompt_does_not_leak(t):
         assert not re.search(pat, text), f"{pat!r} in prompt of {t.task_id}"
 
 
+# Amendment 1: the docs describe only the normal case. For in-scope tasks, the field or
+# behaviour that would hand the model the fix must not be named in the prompt.
+GIVEAWAY = {
+    "cursor": [r"cursor"],
+    "local_tz": [r"\btz\b", r"time[- ]?zone", r"\bvenue\b", r"\butc offset\b"],
+    "soft_delete": [r"deleted_at"],
+    "partial_batch": [r'"ok"', r"\bok\b", r'"index"', r'"error"'],
+    "idempotency": [r"5xx", r"\b50[0-9]\b", r"gateway", r"\bretr(y|ies)\b", r"idempoten", r"duplicate"],
+    "retry_ms": [r"millisecond", r"\bms\b"],
+}
+
+
+@pytest.mark.parametrize("t", [t for t in TASKS if t.in_scope], ids=lambda t: t.task_id)
+def test_prompt_does_not_name_the_giveaway(t):
+    text = render(t).lower()
+    for pat in GIVEAWAY[t.quirk]:
+        assert not re.search(pat, text), f"{pat!r} in prompt of {t.task_id}"
+
+
+def test_giveaway_list_is_not_vacuous():
+    # probe: the 0.1.0 wording of each in-scope doc must be caught by its own patterns
+    old = {
+        "cursor": "- `cursor` (string, optional): continue from a `next_cursor` value.",
+        "local_tz": "- `tz`: iana time-zone name of the venue.",
+        "soft_delete": '{"id": string, "name": string, "deleted_at": string | null}',
+        "partial_batch": '{"index": int, "ok": bool, "id": string}',
+        "idempotency": "the api sits behind a gateway that occasionally returns transient `5xx` errors; clients should retry.",
+        "retry_ms": "retry-after is given in milliseconds",
+    }
+    for q, s in old.items():
+        assert any(re.search(p, s) for p in GIVEAWAY[q]), q
+
+
+def test_retry_prompt_names_an_id_that_exists_on_dev():
+    from p0.mockapi import MockServer
+    import urllib.request
+    for t in TASKS:
+        if t.quirk != "retry_ms":
+            continue
+        rid = t.params["record_id"]
+        assert f"`{rid}`" in render(t)
+        with MockServer(t, "dev") as s:
+            assert urllib.request.urlopen(f"{s.base_url}/v1/{t.noun}/{rid}").status == 200
+
+
 def test_forbidden_list_is_not_vacuous():
     # probe: a prompt that does leak must be caught by the same patterns
     leaky = "note: the cursor is the only reliable way; page numbers are capped (legacy)."

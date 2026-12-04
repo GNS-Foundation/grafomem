@@ -21,4 +21,4 @@ Return the number of active (not deleted) leads.
 
 `GET /v1/leads` — lists leads.
 
-Response: `{"data": [{"id": string, "name": string, "deleted_at": string | null}]}`
+Response: `{"data": [{"id": string, "name": string}]}`

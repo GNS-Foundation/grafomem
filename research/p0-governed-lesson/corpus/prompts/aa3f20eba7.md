@@ -22,5 +22,3 @@ Create exactly one claim from `payload` (keys `ref` and `amount`) and return the
 `POST /v1/claims` — creates a claim. JSON body: `{"ref": string, "amount": int}`. Returns `201` with the created record `{"id": string, "ref": string, "amount": int}`.
 
 `GET /v1/claims` — lists created claims: `{"data": [...]}`.
-
-The API sits behind a gateway that occasionally returns transient `5xx` errors; clients should retry.

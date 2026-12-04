@@ -23,8 +23,7 @@ Return a list of all ledgers, each record a dict as returned by the API, each re
 
 Query parameters:
 - `page` (int, optional, default 1): page number, starting at 1.
-- `cursor` (string, optional): continue from a `next_cursor` value.
 
-Response: `{"data": [...], "page": int, "next_cursor": string | null}`
+Response: `{"data": [...], "page": int}`
 
 Record: `{"id": string, "amount": int}`

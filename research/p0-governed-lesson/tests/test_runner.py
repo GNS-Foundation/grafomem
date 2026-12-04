@@ -251,9 +251,68 @@ def test_prices():
 
 
 def test_dry_run_cli(tmp_path):
-    from p0.run import main
+    from p0.run import main, run_schedule
     assert main(["formation", "--out", str(tmp_path), "--dry-run"]) == 0
     led = Ledger(tmp_path / "ledger.jsonl")
     cl = closes(led)
     assert len(cl) == 6 and all(c["passed"] is True for c in cl)
     assert len(list(tmp_path.glob("schedule-*.json"))) == 1
+
+
+# ---------------------------------------------------------------- Amendment 1 fixes
+
+def test_run_python_can_import_solution_from_the_workdir(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.call("write_file", {"path": "solution.py", "content": "X = 42\n"})
+    out, err = ws.call("run_python", {"code": "import solution; print(solution.X)"})
+    assert not err and "42" in out, out
+
+
+def test_open_record_has_prompt_hash(tmp_path):
+    led = Ledger(tmp_path / "l.jsonl")
+    run_task(SOFT, "A0", 1, writes("aware"), led, tmp_path)
+    o = led.events()[0]
+    assert len(o["prompt_sha256"]) == 64 and o["prompt_sha256"] != o["context_sha256"]
+
+
+def _raising(fatal):
+    def step(messages):
+        raise ProviderError("HTTP 401: invalid x-api-key" if fatal else "HTTP 529 overloaded", fatal=fatal)
+    class M(FakeModel):
+        model = "claude-sonnet-5-5"
+        def complete(self, s, m, t):
+            return step(m)
+    return M([])
+
+
+def test_fatal_provider_error_stops_the_schedule(tmp_path):
+    from p0.run import run_schedule
+    rc = run_schedule("formation", tmp_path, "claude-sonnet-5-5", False, 1, model_factory=lambda: _raising(True))
+    assert rc == 4 and len(Ledger(tmp_path / "ledger.jsonl").runs()) == 1
+
+
+def test_non_fatal_provider_error_does_not_stop_the_schedule(tmp_path):
+    from p0.run import run_schedule
+    rc = run_schedule("formation", tmp_path, "claude-sonnet-5-5", False, 1, model_factory=lambda: _raising(False))
+    assert rc == 0 and len(Ledger(tmp_path / "ledger.jsonl").runs()) == 6
+
+
+def test_real_client_marks_401_fatal(monkeypatch):
+    monkeypatch.setattr("p0.model.time.sleep", lambda s: None)
+    _Stub.script = [(401, {"type": "error", "error": {"type": "authentication_error"}})]
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Stub)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        m = AnthropicModel("claude-sonnet-5-5", "k", url=f"http://127.0.0.1:{srv.server_address[1]}/v1/messages")
+        with pytest.raises(ProviderError) as e:
+            m.complete("s", [{"role": "user", "content": "hi"}], [])
+    finally:
+        srv.shutdown()
+    assert e.value.fatal is True
+
+
+def test_a0_estimate_dry_run_covers_the_30_heldout_tasks(tmp_path):
+    from p0.run import main
+    assert main(["a0-estimate", "--out", str(tmp_path), "--dry-run"]) == 0
+    cl = closes(Ledger(tmp_path / "ledger.jsonl"))
+    assert len(cl) == 30 and all(c["passed"] is True for c in cl)

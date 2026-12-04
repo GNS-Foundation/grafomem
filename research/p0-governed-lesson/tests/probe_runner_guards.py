@@ -18,6 +18,9 @@ M = [
  ("turn-limit scored as pass", "p0/agent.py", 'passed, reason = False, f"{stop} (counts', 'passed, reason = o.passed, f"{stop} (counts', "test_turn_limit_counts"),
  ("path escape allowed", "p0/tools.py", 'raise ValueError("path escapes the working directory")', 'pass', "test_write_file_cannot_escape"),
  ("context leaks into A0", "p0/context.py", 'return None, {"arm": self.arm', 'return "hint", {"arm": self.arm', "test_a0_adds_nothing"),
+ ("sandbox import path not restored", "p0/_sandbox.py", "    sys.path.insert(0, os.getcwd())", "    pass", "test_run_python_can_import_solution"),
+ ("fatal provider error ignored", "p0/run.py", "        if r.fatal:", "        if False:", "test_fatal_provider_error_stops"),
+ ("401 not marked fatal", "p0/model.py", "fatal=e.code in FATAL_HTTP", "fatal=False", "test_real_client_marks_401_fatal"),
 ]
 ok = True
 for name, f, old, new, test in M:

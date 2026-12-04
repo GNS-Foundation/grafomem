@@ -21,7 +21,6 @@ Return the ids of the appointments whose start instant falls in the half-open in
 
 `GET /v1/appointments` — lists appointments.
 
-Response: `{"data": [{"id": string, "title": string, "starts_at": string, "tz": string}]}`
+Response: `{"data": [{"id": string, "title": string, "starts_at": string}]}`
 
 - `starts_at`: date-time, format `YYYY-MM-DD HH:MM:SS`.
-- `tz`: IANA time-zone name of the venue.
