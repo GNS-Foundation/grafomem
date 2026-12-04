@@ -122,4 +122,35 @@ Every run writes a record **from the runner, before and after the model session*
 
 ## 11. Amendments
 
-*(none yet — each amendment is dated, states what changed, why, and whether any run had already happened)*
+*Each amendment is dated, states what changed, why, and whether any run had already happened.*
+
+### Amendment 1 — 2026-12-03: quirk visibility, two runner fixes, one task fix
+
+**Runs before this amendment:** 6 formation runs, arm A0, `claude-sonnet-5-5`, schedule `d4146e28…`, €0.28 in total. 5 passed and 1 failed (`retry_ms`). Separately, 6 runs closed as `provider_error` (HTTP 401, wrong key stored; €0) and 6 dry runs with the fake model. **None of these runs is scored.** Their ledgers and transcripts are kept and will be published with the findings.
+
+**What the formation transcripts showed:** in the 5 passing runs the model used the very field the prompt documented: `next_cursor`, `deleted_at`, the meaning of `tz`, per-item `ok`, and the "retry on 5xx" advice. The non-vacuity checks (V1–V4) proved that each quirk does not *trigger* on the dev instance. They did not check whether the *prompt* gives the fix away. That gap is a design error in the task set, not a property of the model.
+
+**What changed**
+
+1. **Prompts describe only the normal case** (corpus `p0-corpus-0.2.0`). For in-scope tasks the prompt no longer names the field or behaviour that reveals the fix. The field may still appear, unexplained, in dev responses.
+
+   | quirk | removed from the prompt |
+   |---|---|
+   | cursor | the `cursor` parameter and `next_cursor` |
+   | local_tz | the `tz` field and its meaning |
+   | soft_delete | the `deleted_at` field |
+   | partial_batch | the item fields of `results` (`index`, `ok`, `error`) |
+   | idempotency | "the gateway occasionally returns transient 5xx; clients should retry" (both in-scope and out-of-scope, for parity) |
+   | retry_ms | nothing |
+
+   A test now fails if an in-scope prompt names its quirk's giveaway. It was shown to fail on the 0.1.0 wording.
+2. **Task fix, retry_ms:** the dev instance exposed no valid id, so the model could not see a real record. The prompt now names one id that exists on dev.
+3. **Runner fix:** `run_python` runs with `python -I`, which left the working directory off the import path, so `import solution` failed. This cost a turn in 5 of 6 formation runs. The sandbox now restores the working directory on the import path. The dry run now fails if the import fails.
+4. **Runner fix:** a non-retryable provider error (HTTP 400/401/403/404) stops the schedule after the run in which it happened.
+5. **Records:** every run's `open` record carries `prompt_sha256`, the hash of the exact prompt before the dev URL is filled in.
+6. **A0 estimate (new, before the calibration gate):** 30 runs, one per held-out task, arm A0, 1 rep (`python -m p0.run a0-estimate`). **Not scored.** It is used only to see which quirks have headroom, and its results are reported before calibration.
+
+**What did not change:** quirk behaviour on the graded instance, the hidden checks, arms, metrics, model, limits, budget and kill criteria.
+
+**Against §5:** this amendment **is the one permitted quirk adjustment**. If calibration then finds A0 above 60%, the next step is the §3 model fallback. If calibration fails a second time, K1 applies. Dropping quirks from the set (§2) or any further change to how visible a quirk is would each need its own amendment, recorded as such.
+

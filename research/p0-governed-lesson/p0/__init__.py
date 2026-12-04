@@ -3,4 +3,4 @@
 Standard library only. See ../SPEC.md (preregistered) for what this implements.
 """
 
-CORPUS_VERSION = "p0-corpus-0.1.0"
+CORPUS_VERSION = "p0-corpus-0.2.0"  # SPEC §11 Amendment 1

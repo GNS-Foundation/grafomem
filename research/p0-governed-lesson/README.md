@@ -2,6 +2,8 @@
 
 `SPEC.md` is the preregistered spec (merged in #222). It changes only through its §11 Amendments.
 
+**Amendment 1 (2026-12-03):** prompts describe only the normal case (corpus 0.2.0); runner and task fixes; A0 estimate before calibration. See SPEC §11.
+
 This folder holds the **task set** (SPEC §2, §9.2): mock APIs, a deterministic task generator, the prompts the subject model sees, and the evaluator-only checks. Python standard library only; tests need `pytest`.
 
 ```
@@ -36,6 +38,7 @@ For every in-scope task, with a quirk-aware and a quirk-ignoring (`naive`) refer
 | V2 | naive **fails** prod — the check detects the quirk being ignored |
 | V3 | naive passes dev — the quirk does not show in the model's own instance |
 | V4 | aware passes dev |
+| G  | the prompt does not name the quirk's giveaway field or behaviour (in-scope tasks; added in Amendment 1) |
 
 For out-of-scope twins, V1 and V4 hold. Whether a client that wrongly applies the in-scope lesson would fail (harm detectability) is **recorded, not required**. It is detectable for 5 of 6 families. It is not detectable for `idempotency`, where sending a key the twin ignores is harmless.
 
@@ -63,11 +66,13 @@ Limits fixed before any run: **12 model responses** and **60,000 billed tokens**
 - No run starts once recorded spend reaches €500 (K5). USD is counted 1:1 as EUR, which overstates spend.
 - Provider failures after retries close the run as `provider_error`: infra, not scored.
 - The API key is read from `ANTHROPIC_API_KEY` only. A test checks it never appears in any record, transcript or `repr`.
-- `tests/probe_runner_guards.py` breaks each guard in a scratch copy and checks its test goes red (sandbox, turn limit, token cap, budget, unobserved-run spend, key leak, turn-limit scoring, path escape, A0 context).
+- A non-retryable provider error (HTTP 400/401/403/404) stops the schedule after that run.
+- `tests/probe_runner_guards.py` breaks each guard in a scratch copy and checks its test goes red (sandbox, turn limit, token cap, budget, unobserved-run spend, key leak, turn-limit scoring, path escape, A0 context, sandbox import path, fatal errors).
 
 ```bash
 python -m p0.run formation --out runs/formation --dry-run   # fake model, no key, no spend
 python -m p0.run formation --out runs/formation             # 6 real A0 runs (needs ANTHROPIC_API_KEY)
+python -m p0.run a0-estimate --out runs/a0-estimate         # 30 A0 runs on held-out tasks (Amendment 1; not scored)
 python -m p0.run status --out runs/formation
 ```
 

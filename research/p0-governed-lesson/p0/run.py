@@ -1,13 +1,16 @@
 """Command line for P0 runs.
 
-  python -m p0.run formation --out DIR [--model claude-sonnet-5-5] [--dry-run]
-      One A0 run on each of the 6 formation tasks, in a recorded random order.
-      --dry-run uses a scripted fake model (no API key, no spend).
+  python -m p0.run formation   --out DIR [--model M] [--dry-run]
+      One A0 run on each of the 6 formation tasks.
+  python -m p0.run a0-estimate --out DIR [--model M] [--dry-run]
+      One A0 run on each of the 30 held-out tasks (SPEC §11 Amendment 1): a cheap
+      estimate of headroom per quirk before the calibration gate. Not scored.
   python -m p0.run status --out DIR
-      Per-run table, unclosed runs, and spend against the €500 cap.
+      Unclosed runs and spend against the €500 cap.
 
-The API key is read from the ANTHROPIC_API_KEY environment variable only; it is never
-printed or written to any record.
+Order is shuffled with a recorded seed. A fatal provider error (bad key, no permission)
+stops the schedule after that run. --dry-run uses a scripted fake model (no key, no spend).
+The API key is read from ANTHROPIC_API_KEY only; it is never printed or recorded.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ import os
 import random
 import sys
 import uuid
+from collections import defaultdict
 from pathlib import Path
 
 from .agent import run_task
@@ -28,43 +32,67 @@ from .reference import source
 from .spec import generate
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
+KINDS = {
+    "formation": lambda t: t.role == "formation",
+    "a0-estimate": lambda t: t.role == "heldout",
+}
 
 
 def _fake_for(spec) -> FakeModel:
-    """Writes the quirk-aware reference solution, runs it once, then stops."""
+    """Writes the quirk-aware reference solution, imports it, then stops. The import must
+    succeed (exit code 0), so a broken sandbox import path shows up in a dry run."""
+    def check_import(messages):
+        res = messages[-1]["content"][0]["content"]
+        if not res.startswith("exit code 0"):
+            raise RuntimeError(f"dry run: importing solution failed: {res[:200]}")
+        return {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}
     return FakeModel([
         tool_use("write_file", {"path": "solution.py", "content": source(spec, "aware")}, "t1"),
         tool_use("run_python", {"code": "import solution; print('imported')"}, "t2"),
-        {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]},
+        check_import,
     ])
 
 
-def formation(out: Path, model_id: str, dry_run: bool, seed: int) -> int:
-    tasks = [t for t in generate() if t.role == "formation"]
+def run_schedule(kind: str, out: Path, model_id: str, dry_run: bool, seed: int, model_factory=None) -> int:
+    tasks = [t for t in generate() if KINDS[kind](t)]
     order = tasks[:]
-    random.Random(seed).shuffle(order)
+    random.Random(f"{seed}:{kind}").shuffle(order)
     ledger = Ledger(out / "ledger.jsonl")
     sched_id = uuid.uuid4().hex
     (out / f"schedule-{sched_id}.json").write_text(json.dumps({
-        "schedule_id": sched_id, "kind": "formation", "created_utc": utcnow(), "seed": seed,
+        "schedule_id": sched_id, "kind": kind, "created_utc": utcnow(), "seed": seed,
         "model": "fake" if dry_run else model_id, "order": [(t.task_id, "A0", 1) for t in order]}, indent=1))
-    if not dry_run:
+    model = None
+    if model_factory is not None:
+        model = model_factory()
+    elif not dry_run:
         key = os.environ.get("ANTHROPIC_API_KEY", "")
         if not key:
             print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
             return 2
         model = AnthropicModel(model_id, key)
-    print(f"schedule {sched_id}: {len(order)} runs, model {'fake' if dry_run else model_id}, out {out}")
+    print(f"{kind} schedule {sched_id}: {len(order)} runs, model {'fake' if dry_run else model_id}, out {out}")
+    by_quirk = defaultdict(list)
     for t in order:
-        m = _fake_for(t) if dry_run else model
+        m = _fake_for(t) if (dry_run and model_factory is None) else model
         try:
             r = run_task(t, "A0", 1, m, ledger, out, schedule_id=sched_id)
         except BudgetExhausted as e:
             print(e, file=sys.stderr)
             return 3
         mark = {True: "PASS", False: "FAIL", None: "INFRA"}[r.passed]
-        print(f"{mark:5} {t.task_id:28} stop={r.stop:12} turns={r.turns:2} tokens={r.billed_tokens:6} "
+        print(f"{mark:5} {t.task_id:28} stop={r.stop:14} turns={r.turns:2} tokens={r.billed_tokens:6} "
               f"${r.cost_usd:.4f}  {r.reason[:70]}")
+        if r.passed is not None:
+            by_quirk[t.quirk].append(r.passed)
+        if r.fatal:
+            print("\nfatal provider error: stopping the schedule (check the API key / permissions)", file=sys.stderr)
+            status(out)
+            return 4
+    if by_quirk:
+        print("\nA0 pass rate by quirk (not scored; gate band is 10–60%):")
+        for q, v in sorted(by_quirk.items()):
+            print(f"  {q:14} {sum(v)}/{len(v)}")
     return status(out)
 
 
@@ -83,17 +111,18 @@ def status(out: Path) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m p0.run")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    f = sub.add_parser("formation")
-    f.add_argument("--out", type=Path, required=True)
-    f.add_argument("--model", default=DEFAULT_MODEL)
-    f.add_argument("--dry-run", action="store_true")
-    f.add_argument("--seed", type=int, default=20261203)
+    for kind in KINDS:
+        f = sub.add_parser(kind)
+        f.add_argument("--out", type=Path, required=True)
+        f.add_argument("--model", default=DEFAULT_MODEL)
+        f.add_argument("--dry-run", action="store_true")
+        f.add_argument("--seed", type=int, default=20261203)
     s = sub.add_parser("status")
     s.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
-    if a.cmd == "formation":
-        return formation(a.out, a.model, a.dry_run, a.seed)
+    if a.cmd in KINDS:
+        return run_schedule(a.cmd, a.out, a.model, a.dry_run, a.seed)
     return status(a.out)
 
 

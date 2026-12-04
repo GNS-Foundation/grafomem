@@ -42,6 +42,7 @@ class RunResult:
     turns: int
     billed_tokens: int
     cost_usd: float
+    fatal: bool = False
 
 
 def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir: Path,
@@ -54,13 +55,15 @@ def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir:
     model_id = getattr(model, "model", "?")
 
     with MockServer(spec, "dev") as dev:
-        prompt = compose(render(spec).replace("{BASE_URL}", dev.base_url), ctx_text)
+        template = render(spec)
+        prompt = compose(template.replace("{BASE_URL}", dev.base_url), ctx_text)
         ledger.open({
             "run_id": run_id, "schedule_id": schedule_id, "task_id": spec.task_id,
             "display_id": display_id(spec), "quirk": spec.quirk, "role": spec.role, "arm": arm, "rep": rep,
             "model": model_id, "turn_limit": turn_limit, "token_cap": token_cap,
             "corpus_version": CORPUS_VERSION, "corpus_digest": corpus_digest(generate()),
-            "runner_digest": runner_digest(), "context_sha256": sha256(ctx_text), "receipt": receipt,
+            "runner_digest": runner_digest(), "prompt_sha256": sha256(template),
+            "context_sha256": sha256(ctx_text), "receipt": receipt,
             "started_utc": utcnow(),
         })
         messages = [{"role": "user", "content": prompt}]
@@ -95,9 +98,9 @@ def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir:
                     stop = "turn_limit"
                     break
         except ProviderError as e:
-            stop, provider_error = "provider_error", str(e)
+            stop, provider_error, fatal = "provider_error", str(e), e.fatal
         else:
-            provider_error = None
+            provider_error, fatal = None, False
 
     sol = ws.root / "solution.py"
     diagnostic = None
@@ -116,6 +119,7 @@ def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir:
     ledger.close(run_id, {
         "ended_utc": utcnow(), "stop": stop, "turns": turns, "usage": usage_tot,
         "billed_tokens": billed_tokens(usage_tot), "cost_usd": round(cost, 6),
-        "passed": passed, "reason": reason, "hidden_check": diagnostic,
+        "passed": passed, "reason": reason, "hidden_check": diagnostic, "fatal": fatal,
     })
-    return RunResult(run_id, spec.task_id, arm, stop, passed, reason, turns, billed_tokens(usage_tot), round(cost, 6))
+    return RunResult(run_id, spec.task_id, arm, stop, passed, reason, turns, billed_tokens(usage_tot),
+                     round(cost, 6), fatal)

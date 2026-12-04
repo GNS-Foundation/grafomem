@@ -16,7 +16,15 @@ MAX_TOKENS_PER_RESPONSE = 8000
 
 
 class ProviderError(RuntimeError):
-    """The provider failed after retries. The run is infra-failed, not a task failure."""
+    """The provider failed after retries. The run is infra-failed, not a task failure.
+    `fatal` marks errors that no retry or later run can fix (bad key, no permission)."""
+
+    def __init__(self, msg: str, fatal: bool = False):
+        super().__init__(msg)
+        self.fatal = fatal
+
+
+FATAL_HTTP = (400, 401, 403, 404)
 
 
 class AnthropicModel:
@@ -42,7 +50,7 @@ class AnthropicModel:
             except urllib.error.HTTPError as e:
                 last = f"HTTP {e.code}: {e.read()[:300]!r}"
                 if e.code not in (408, 429, 500, 502, 503, 504, 529):
-                    raise ProviderError(last) from None
+                    raise ProviderError(last, fatal=e.code in FATAL_HTTP) from None
             except (urllib.error.URLError, TimeoutError) as e:
                 last = f"{type(e).__name__}: {e}"
             time.sleep(min(60, 2 ** attempt * 2))
