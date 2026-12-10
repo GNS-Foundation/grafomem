@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# GMP conformance suite: Apache-2.0 (see LICENSE-APACHE). The rest of the runtime is MIT (LICENSE).
 """
 GRAFOMEM eval harness — trace runner + per-query scoring (03-eval-metrics.md).
 

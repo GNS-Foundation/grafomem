@@ -6,6 +6,17 @@ released separately and has its own changelog under `adapters/`.
 
 Decision records referenced below live in `docs/decisions/`.
 
+## [Unreleased]
+
+### Changed
+- **Licensing made explicit:** the GMP specification (`docs/gmp-spec-v0.2.md`) and the
+  conformance suite (`src/aml/eval/conformance.py`, `harness.py`, `metrics.py`) are licensed under Apache-2.0
+  (`LICENSE-APACHE`, SPDX header); the rest of the runtime stays MIT. Package metadata now
+  reads `MIT AND Apache-2.0`. The README lists the three licences (runtime, spec and suite,
+  LangGraph checkpointer).
+- `langgraph-checkpoint-grafomem` metadata: the description and keywords no longer say
+  "Fair Source"; the package is Apache-2.0, as its README and `license` field already state.
+
 ## [0.6.0] — 2026-11-13
 
 Data-subject scope and per-data-subject crypto-erasure (ADR-0019; GMP v0.2 §7.7), the ledger
