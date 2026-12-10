@@ -2,6 +2,10 @@
 
 Camilo Ayerbe Posada · GNS Foundation · ULISSY s.r.l. · grafomem.com
 
+> **Licence:** this specification is licensed under the Apache License 2.0
+> ([`LICENSE-APACHE`](../LICENSE-APACHE)). The conformance suite that executes it
+> (`src/aml/eval/conformance.py`) is under the same licence. The runtime stays MIT.
+
 > **Status:** draft, v0.2. This document specifies *semantics*. It is the
 > follow-up promised in §6 and §8 of *GRAFOMEM: A Reproducible Benchmark for Agent
 > Memory* (the "paper"): the paper establishes, empirically, the dimensions a

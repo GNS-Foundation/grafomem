@@ -8,12 +8,13 @@ version = "0.6.0"
 description = "GRAFOMEM — the governed memory runtime for agents"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "MIT AND Apache-2.0" }  # runtime MIT; GMP conformance suite Apache-2.0
 authors = [{ name = "Camilo Ayerbe Posada" }]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
