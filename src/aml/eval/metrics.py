@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# GMP conformance suite: Apache-2.0 (see LICENSE-APACHE). The rest of the runtime is MIT (LICENSE).
 """
 GRAFOMEM evaluation metrics — M1–M7 + paired bootstrap CI (doc 03 §4).
 

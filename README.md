@@ -79,7 +79,7 @@ Governed memory is the evidence substrate for something larger: **Capability-Gro
 ## License
 
 - Runtime: **MIT** → [LICENSE](LICENSE)
-- GMP specification (`docs/gmp-spec-v0.2.md`) and conformance suite (`src/aml/eval/conformance.py`): **Apache-2.0** → [LICENSE-APACHE](LICENSE-APACHE)
+- GMP specification (`docs/gmp-spec-v0.2.md`) and conformance suite (`src/aml/eval/conformance.py`, `harness.py`, `metrics.py`): **Apache-2.0** → [LICENSE-APACHE](LICENSE-APACHE)
 - LangGraph checkpointer (`langgraph-checkpoint-grafomem`, under `adapters/`): **Apache-2.0**
 
 ---

@@ -10,7 +10,7 @@ Decision records referenced below live in `docs/decisions/`.
 
 ### Changed
 - **Licensing made explicit:** the GMP specification (`docs/gmp-spec-v0.2.md`) and the
-  conformance suite (`src/aml/eval/conformance.py`) are licensed under Apache-2.0
+  conformance suite (`src/aml/eval/conformance.py`, `harness.py`, `metrics.py`) are licensed under Apache-2.0
   (`LICENSE-APACHE`, SPDX header); the rest of the runtime stays MIT. Package metadata now
   reads `MIT AND Apache-2.0`. The README lists the three licences (runtime, spec and suite,
   LangGraph checkpointer).
