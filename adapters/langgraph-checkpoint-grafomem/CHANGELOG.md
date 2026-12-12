@@ -2,7 +2,7 @@
 
 All notable changes to `langgraph-checkpoint-grafomem` are documented here.
 
-## [1.4.0] — unreleased
+## [1.4.0] — 2026-12-12
 
 Requires `grafomem` ≥ 0.7.0 (receipt v2). ADR-0021, from forum #4137 post 16.
 

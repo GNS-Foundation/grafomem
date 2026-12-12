@@ -6,9 +6,9 @@ released separately and has its own changelog under `adapters/`.
 
 Decision records referenced below live in `docs/decisions/`.
 
-## [Unreleased]
+## [0.7.0] — 2026-12-12
 
-Planned as **0.7.0**. Companion: `langgraph-checkpoint-grafomem` 1.4.0.
+Store-verified erasure receipts (ADR-0021). Companion: `langgraph-checkpoint-grafomem` 1.4.0.
 
 ### Added
 - **Erasure receipts say what the signer observed (ADR-0021).** `grafomem.runtime.Receipt` v2
