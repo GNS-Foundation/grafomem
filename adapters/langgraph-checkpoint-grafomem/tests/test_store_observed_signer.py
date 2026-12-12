@@ -361,8 +361,8 @@ def test_postgres_store_observed_with_a_select_only_role(tmp_path):
         with psycopg.connect(owner_dsn, autocommit=True) as c:
             c.execute(f"CREATE ROLE {role} LOGIN PASSWORD '{pw}'")
             c.execute(f"GRANT SELECT ON checkpoints, checkpoint_blobs, checkpoint_writes TO {role}")
-        user, rest = base.split("://", 1)[1].split("@", 1) if "@" in base else ("", base.split("://", 1)[1])
-        signer_dsn = f"postgresql://{role}:{pw}@{rest}/{db}"
+        from psycopg.conninfo import make_conninfo
+        signer_dsn = make_conninfo(owner_dsn, user=role, password=pw)   # same db, the SELECT-only role
 
         with psycopg.connect(signer_dsn, autocommit=True) as c:          # NON-VACUITY: the role can't write
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
