@@ -63,12 +63,35 @@ def entry_hash(prev_entry_hash: str, receipt_dict: dict) -> str:
     return hashlib.sha256((prev_entry_hash + canonical(receipt_dict)).encode("utf-8")).hexdigest()
 
 
+# The receipt format lives here as well as in grafomem.runtime.Receipt, on purpose: `aml` must not
+# depend on the `grafomem` import name, which a test session or an app can shadow with the
+# client SDK (also `grafomem`). The adapter's tests assert the two agree byte for byte.
+RECEIPT_V2_PREFIX = "grafomem-receipt-v2"
+_BASIS_KEYS = ("after", "before", "key", "scope")
+_BASIS_VALUES = ("signer", "caller", "none")
+
+
+def format_basis(basis: dict) -> str:
+    """Canonical signed text of a receipt basis: sorted `k=v` pairs joined by `;` (same as
+    grafomem.runtime.format_basis)."""
+    missing = [k for k in _BASIS_KEYS if k not in basis]
+    if missing:
+        raise ValueError(f"basis is missing {missing}")
+    for k, v in basis.items():
+        if k in _BASIS_KEYS and v not in _BASIS_VALUES:
+            raise ValueError(f"basis {k}={v!r} not in {_BASIS_VALUES}")
+        if not isinstance(v, str) or any(c in v for c in ";=|") or any(c in k for c in ";=|"):
+            raise ValueError(f"basis {k}={v!r} contains a reserved character")
+    return ";".join(f"{k}={basis[k]}" for k in sorted(basis))
+
+
 def receipt_payload(before: str, after: str, scope: str, key_id: str, timestamp: str,
                     basis: str | None = None) -> bytes:
-    """The bytes a Receipt signs — delegated to grafomem.runtime.Receipt (v1 without basis,
-    v2 with it), so signer and verifiers can never drift apart."""
-    from grafomem.runtime import Receipt
-    return Receipt(before, after, scope, key_id, timestamp, b"", basis).payload()
+    """The bytes a Receipt signs: v1 without basis, v2 with it (same as
+    grafomem.runtime.Receipt.payload)."""
+    if basis is None:
+        return f"{before}|{after}|{scope}|{key_id}|{timestamp}".encode("utf-8")
+    return f"{RECEIPT_V2_PREFIX}|{before}|{after}|{scope}|{key_id}|{timestamp}|{basis}".encode("utf-8")
 
 
 class ChainedJsonlLog:
@@ -237,7 +260,6 @@ class LedgerSigner:
             raise ValueError("version must be 1 or 2")
         basis = None
         if version == 2:
-            from grafomem.runtime import format_basis
             basis = format_basis({"before": "caller", "scope": "caller", "after": "caller",
                                   "key": _key_claim_basis(after)})
         return self._sign_and_append(before, after, scope, basis, {
@@ -271,7 +293,6 @@ class LedgerSigner:
         this signer's, was already used, the thread still has rows, or a key claim contradicts
         the signer's own key record."""
         from cryptography.exceptions import InvalidSignature
-        from grafomem.runtime import format_basis
         if self.store is None:
             raise SignerRefusal("no_store", "this signer has no store handle")
         try:

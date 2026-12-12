@@ -83,17 +83,17 @@ def test_entry_format_matches_the_langgraph_adapters_verify_log(svc):
 # ── ADR-0021: what the receipt attests, and the store-observing endpoints ───
 
 def test_claim_receipts_v1_for_old_clients_v2_says_caller(svc):
-    from grafomem.runtime import Receipt
+    from aml.cloud.signer import receipt_payload
     s, c, key = svc
     old = c.post("/v1/sign/receipt", headers=H, json={"before": "d", "after": "erased", "scope": "t"}).json()
     assert "basis" not in old["receipt"]                       # a 1.3.0 client still gets a v1 receipt
     new = c.post("/v1/sign/receipt", headers=H, json={"before": "d", "after": "key_destroyed:ab", "scope": "t",
                                                       "receipt_version": 2}).json()
     rd = new["receipt"]
-    r = Receipt(rd["before"], rd["after"], rd["scope"], rd["key_id"], rd["timestamp"],
-                bytes.fromhex(rd["signature"]), rd["basis"])
-    assert r.verify(key.public_key())
-    assert r.attests() == {"after": "caller", "before": "caller", "key": "caller", "scope": "caller"}
+    key.public_key().verify(bytes.fromhex(rd["signature"]),
+                            receipt_payload(rd["before"], rd["after"], rd["scope"], rd["key_id"],
+                                            rd["timestamp"], rd["basis"]))
+    assert rd["basis"] == "after=caller;before=caller;key=caller;scope=caller"
     assert s.verify() == (True, [])                           # mixed v1/v2 log verifies
 
 

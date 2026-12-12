@@ -115,6 +115,16 @@ def test_v1_receipts_read_as_caller_asserted_and_still_verify():
     assert r.attests() == {"before": "caller", "scope": "caller", "after": "caller", "key": "caller"}
 
 
+def test_signer_and_runtime_agree_on_the_receipt_format():
+    from aml.cloud import signer as svc
+    from grafomem import runtime as rt
+    b = {"before": "signer", "scope": "signer", "after": "signer", "key": "none", "before_at": "2026-12-12T00:00:00+00:00"}
+    assert svc.format_basis(b) == rt.format_basis(b)
+    for basis in (None, rt.format_basis(b)):
+        assert svc.receipt_payload("d", "erased", "t", "k", "ts", basis) == \
+            Receipt("d", "erased", "t", "k", "ts", b"", basis).payload()
+
+
 def test_local_signer_signs_v2_with_every_claim_caller(tmp_path):
     priv = ed25519.Ed25519PrivateKey.generate()
     saver = GrafomemCheckpointSaver(InMemorySaver(serde=GrafomemSerializer(private_key=priv, key_id="k")),
