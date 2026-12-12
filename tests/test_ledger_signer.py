@@ -78,3 +78,52 @@ def test_entry_format_matches_the_langgraph_adapters_verify_log(svc):
     ok, problems = verify_log(entries, {"signer-k": key.public_key()})
     assert ok, problems
     assert entry_hash(entries[0]["prev_entry_hash"], entries[0]["receipt"]) == entries[0]["entry_hash"]
+
+
+# ── ADR-0021: what the receipt attests, and the store-observing endpoints ───
+
+def test_claim_receipts_v1_for_old_clients_v2_says_caller(svc):
+    from grafomem.runtime import Receipt
+    s, c, key = svc
+    old = c.post("/v1/sign/receipt", headers=H, json={"before": "d", "after": "erased", "scope": "t"}).json()
+    assert "basis" not in old["receipt"]                       # a 1.3.0 client still gets a v1 receipt
+    new = c.post("/v1/sign/receipt", headers=H, json={"before": "d", "after": "key_destroyed:ab", "scope": "t",
+                                                      "receipt_version": 2}).json()
+    rd = new["receipt"]
+    r = Receipt(rd["before"], rd["after"], rd["scope"], rd["key_id"], rd["timestamp"],
+                bytes.fromhex(rd["signature"]), rd["basis"])
+    assert r.verify(key.public_key())
+    assert r.attests() == {"after": "caller", "before": "caller", "key": "caller", "scope": "caller"}
+    assert s.verify() == (True, [])                           # mixed v1/v2 log verifies
+
+
+def test_store_endpoints_refuse_without_a_store_and_keys_404_without_authority(svc):
+    s, c, key = svc
+    h = c.get("/v1/sign/health", headers=H).json()
+    assert h["store_observed"] is False and h["key_authority"] is False
+    r = c.post("/v1/sign/erasure/begin", headers=H, json={"thread_id": "t"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "no_store"
+    assert c.get("/v1/keys/t", headers=H).status_code == 404
+
+
+def test_begin_complete_against_a_sqlite_store(tmp_path):
+    import sqlite3
+    from aml.cloud.signer_stores import SqliteThreadStore, SignerKeyStore
+    db = str(tmp_path / "cp.sqlite")
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE checkpoints (thread_id TEXT, checkpoint_id TEXT, checkpoint BLOB)")
+    con.execute("CREATE TABLE writes (thread_id TEXT, checkpoint_id TEXT, value BLOB)")
+    con.execute("INSERT INTO checkpoints VALUES ('t', 'c1', x'00ff')"); con.commit()
+    key = ed25519.Ed25519PrivateKey.generate()
+    s = LedgerSigner(key, "k", ChainedJsonlLog(str(tmp_path / "l.jsonl")),
+                     store=SqliteThreadStore(db), keys=SignerKeyStore())
+    c = TestClient(create_signer_app(s, "tok"))
+    t = c.post("/v1/sign/erasure/begin", headers=H, json={"thread_id": "t"}).json()
+    assert t["ticket"]["rows"] == {"checkpoints": 1, "writes": 0}
+    r = c.post("/v1/sign/erasure/complete", headers=H, json={**t, "after": "erased"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "thread_still_present"
+    con.execute("DELETE FROM checkpoints WHERE thread_id='t'"); con.commit()
+    r = c.post("/v1/sign/erasure/complete", headers=H, json={**t, "after": "erased"}).json()
+    assert r["receipt"]["basis"].startswith("after=signer;before=signer;before_at=")
+    assert r["entry"]["ticket_id"] == t["ticket"]["ticket_id"]
+    assert s.verify() == (True, [])

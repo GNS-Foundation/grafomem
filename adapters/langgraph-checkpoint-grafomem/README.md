@@ -123,6 +123,80 @@ the eventual entry shows `caller_erased_at` earlier than `recorded_at`. Pass
 `allow_unreceipted=True` to record the marker and continue instead of raising. The old
 behaviour is `LocalReceiptSigner` and remains the default.
 
+## What a receipt attests (1.4.0)
+
+Every receipt now carries a signed `basis`: for each claim, who established it. `signer` means
+the signing process observed it itself; `caller` means the process that asked for the receipt
+said so and nothing checked it; `none` means the receipt makes no such claim.
+
+```python
+r = saver.last_receipt("t1")
+r.attests()   # {'before': 'signer', 'scope': 'signer', 'after': 'signer', 'key': 'signer', 'before_at': '…'}
+```
+
+The basis is inside the signature (receipt v2: `grafomem-receipt-v2|before|after|scope|key_id|timestamp|basis`),
+so stripping or editing it breaks verification. Receipts from 1.3.0 and earlier (v1, no basis)
+still verify and read as `caller` on every claim, because no signer checked them.
+
+| Setup | before | scope | after | key |
+| --- | --- | --- | --- | --- |
+| `LocalReceiptSigner` (default) | caller | caller | caller | caller / none |
+| `RemoteReceiptSigner`, signer without a store handle | caller | caller | caller | caller / none |
+| `RemoteReceiptSigner`, signer with a read-only store handle | signer | signer | signer | caller / none |
+| … and `RemoteKeyStore` (signer is the key authority) | signer | signer | signer | signer |
+
+### Store-observed receipts (Postgres, SQLite)
+
+Give the signer its own **read-only** view of the checkpoint store and it stops taking the
+caller's word for the thread:
+
+```bash
+# Postgres: a role with SELECT on checkpoints, checkpoint_blobs, checkpoint_writes and nothing else
+GRAFOMEM_SIGNER_STORE=postgresql://signer_ro:...@db/app \
+# SQLite: the signer must be able to read the file; it is opened mode=ro
+# GRAFOMEM_SIGNER_STORE=sqlite:////var/lib/app/checkpoints.sqlite \
+GRAFOMEM_SIGNER_KEY=... GRAFOMEM_SIGNER_TOKEN=... grafomem signer --port 8644 --log receipts.jsonl
+```
+
+The saver needs no change: it sees `store_observed` at start-up and switches to a two-step erasure.
+
+1. **begin** (before anything is deleted): the signer reads every stored row of the thread itself,
+   in one snapshot, and digests them as stored (ciphertext included, so no key is needed). It
+   returns a ticket it signed, binding the thread id, that digest and the read time.
+2. The saver deletes the thread and destroys its key, as before.
+3. **complete**: the signer reads the thread back and signs only if no rows are left. The digest
+   in the receipt is the signer's, from step 1; the caller never supplies one.
+
+What this refuses: a made-up digest (there is no way to hand one in; an edited ticket fails the
+signer's signature), the wrong thread (deleting Y and asking for a receipt on X fails, because X
+still has rows), a partial delete, and a second receipt from the same ticket. A refusal after the
+delete leaves the erasure pending (`ReceiptPending`, with the ticket kept for `flush_pending()`),
+and nothing is signed. If the signer can't read the store at begin, nothing is deleted.
+
+Limits: rows written to the thread between begin and the delete are deleted but not in the digest,
+so a receipt can understate what was deleted, never overstate it. The signer sees the store it is
+pointed at; read-only is enforced by the role or file mode you give it (the session is also put in
+read-only mode as a second guard). `InMemorySaver` and other stores another process can't read stay
+on the caller-claim path, and their receipts say so.
+
+### The signer as key authority (opt-in)
+
+With crypto-erasure on, the `after` claim `key_destroyed:<fp>` is still the caller's word unless
+the signer owns the keys. `RemoteKeyStore` puts the only stored copy of each wrapped per-thread key
+at the signer (`GRAFOMEM_SIGNER_KEYS=/path/keys.json`), and the tombstone is written there:
+
+```python
+from grafomem_checkpoint import RemoteKeyStore, ThreadKeyManager
+
+km = ThreadKeyManager(master_key_hex, key_store=RemoteKeyStore("http://127.0.0.1:8644", token="..."))
+```
+
+At complete the signer checks the claim against its own record: the key must be tombstoned and
+the fingerprint must match, or it refuses. A destroyed key is never recreated. Cost: one signer
+round trip per thread per process the first time the thread's key is needed. Limit: while a thread
+is live its key is in the saver's memory, so `key=signer` means the signer's authoritative copy is
+destroyed, not that no copy can exist anywhere.
+
 ## What it proves — and what it doesn't
 
 The receipt is **tamper-evidence and non-repudiation for the erase transition**, bound to a key

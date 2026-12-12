@@ -10,12 +10,13 @@ This module is the separate process. It holds (a) the receipt private key and (b
 write handle to its receipt log. Callers hand it a claim; it signs with ITS key, appends,
 and returns the entry. The caller holds neither key nor handle.
 
-What it verifies, honestly: for an adapter receipt it cannot see inside the caller's store,
-so the `before` digest is recorded as caller-asserted and the signer attests custody
-separation only (the receipt was issued by a process the caller does not control, into a
-log the caller cannot write). Verification of the claim itself (reading the fact back, the
-key tombstone) is the server-side signer's job, built on this same endpoint in the API
-cutover PR.
+What it verifies, honestly (ADR-0021): by default nothing — `POST /v1/sign/receipt` signs the
+caller's claim, and a v2 receipt says so in its signed `basis` (every claim `caller`). Given a
+read-only store handle (GRAFOMEM_SIGNER_STORE) it observes the thread itself: `begin` digests the
+stored rows and returns a ticket it signed; `complete` reads the thread back and signs only if it
+is gone, with `before`, `scope` and `after` marked `signer`. Given the key authority
+(GRAFOMEM_SIGNER_KEYS) it also checks `key_destroyed:<fp>` against its own tombstone. See
+`signer_stores.py` for the limits.
 
 Wire format
 -----------
@@ -24,7 +25,10 @@ POST /v1/sign/receipt   {before, after, scope, caller?, caller_erased_at?}
          entry:   {seq, prev_entry_hash, receipt, entry_hash,
                    signer, caller, caller_erased_at, recorded_at},
          public_key(hex)}
-GET  /v1/sign/health    → {ok, key_id, public_key(hex), entries}
+POST /v1/sign/erasure/begin     {thread_id, caller?}            → {ticket, ticket_sig}   (needs a store)
+POST /v1/sign/erasure/complete  {ticket, ticket_sig, after, …}  → as /v1/sign/receipt, or 409 {code}
+GET/PUT /v1/keys/{thread_id}, POST /v1/keys/{thread_id}/tombstone                        (key authority)
+GET  /v1/sign/health    → {ok, key_id, public_key(hex), entries, store_observed, store_kind, key_authority}
 GET  /v1/sign/entries   → [entry, ...]           (read-only)
 GET  /v1/sign/verify    → {ok, problems, entries}
 
@@ -59,9 +63,12 @@ def entry_hash(prev_entry_hash: str, receipt_dict: dict) -> str:
     return hashlib.sha256((prev_entry_hash + canonical(receipt_dict)).encode("utf-8")).hexdigest()
 
 
-def receipt_payload(before: str, after: str, scope: str, key_id: str, timestamp: str) -> bytes:
-    """The bytes a Receipt signs — same formula as grafomem.runtime.Receipt.verify."""
-    return f"{before}|{after}|{scope}|{key_id}|{timestamp}".encode("utf-8")
+def receipt_payload(before: str, after: str, scope: str, key_id: str, timestamp: str,
+                    basis: str | None = None) -> bytes:
+    """The bytes a Receipt signs — delegated to grafomem.runtime.Receipt (v1 without basis,
+    v2 with it), so signer and verifiers can never drift apart."""
+    from grafomem.runtime import Receipt
+    return Receipt(before, after, scope, key_id, timestamp, b"", basis).payload()
 
 
 class ChainedJsonlLog:
@@ -129,7 +136,8 @@ def verify_entries(entries: list[dict], public_key) -> tuple[bool, list[str]]:
             problems.append(f"entry {i}: entry_hash does not match contents (tampered)")
         try:
             public_key.verify(bytes.fromhex(rd["signature"]),
-                              receipt_payload(rd["before"], rd["after"], rd["scope"], rd["key_id"], rd["timestamp"]))
+                              receipt_payload(rd["before"], rd["after"], rd["scope"], rd["key_id"], rd["timestamp"],
+                                              rd.get("basis")))
         except (InvalidSignature, KeyError, ValueError) as ex:
             problems.append(f"entry {i}: receipt signature does not verify ({type(ex).__name__})")
         prev = e.get("entry_hash", prev)
@@ -138,21 +146,53 @@ def verify_entries(entries: list[dict], public_key) -> tuple[bool, list[str]]:
 
 # ── the signer ───────────────────────────────────────────────────────────────
 
-class LedgerSigner:
-    """Holds the receipt key and the log. `sign_receipt` is the only way an entry is born."""
+TICKET_PREFIX = "grafomem-erasure-ticket-v1"
 
-    def __init__(self, private_key, key_id: str, log: ChainedJsonlLog) -> None:
+
+class SignerRefusal(ValueError):
+    """The signer observed something that contradicts the claim; it signs nothing (HTTP 409)."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _key_claim_basis(after: str) -> str:
+    return "caller" if after.startswith("key_destroyed:") else "none"
+
+
+class LedgerSigner:
+    """Holds the receipt key and the log. `sign_receipt` and `complete_erasure` are the only
+    ways an entry is born.
+
+    Optional eyes (ADR-0021):
+      store — a read-only ThreadStore. With it the signer digests a thread itself before the
+              delete (`begin_erasure`) and reads it back after (`complete_erasure`): `before`,
+              `scope` and `after` become signer-observed.
+      keys  — a SignerKeyStore. With it the signer is the authority for per-thread wrapped
+              keys and checks `key_destroyed:<fp>` against its own tombstone: `key` becomes
+              signer-observed.
+    """
+
+    def __init__(self, private_key, key_id: str, log: ChainedJsonlLog, *,
+                 store=None, keys=None) -> None:
         self._priv = private_key
         self.key_id = key_id
         self._log = log
+        self.store = store
+        self.keys = keys
+        self._ticket_lock = threading.Lock()
+        # a ticket completes once: the used set is rebuilt from the log on start
+        self._used_tickets = {e.get("ticket_id") for e in log.entries() if e.get("ticket_id")}
 
     @classmethod
-    def from_seed_hex(cls, seed_hex: str, key_id: str, log: ChainedJsonlLog) -> "LedgerSigner":
+    def from_seed_hex(cls, seed_hex: str, key_id: str, log: ChainedJsonlLog, **kw) -> "LedgerSigner":
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         seed = bytes.fromhex(seed_hex)
         if len(seed) != 32:
             raise ValueError("GRAFOMEM_SIGNER_KEY must be a 32-byte hex seed")
-        return cls(Ed25519PrivateKey.from_private_bytes(seed), key_id, log)
+        return cls(Ed25519PrivateKey.from_private_bytes(seed), key_id, log, **kw)
 
     def public_key_hex(self) -> str:
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -161,25 +201,132 @@ class LedgerSigner:
     def public_key(self):
         return self._priv.public_key()
 
-    def sign_receipt(self, *, before: str, after: str, scope: str,
-                     caller: str | None = None, caller_erased_at: str | None = None) -> dict:
-        """Sign and append. The timestamp is the SIGNER's clock (`recorded_at`); what the
-        caller says about when it erased travels as an annotation, visibly separate."""
+    def capabilities(self) -> dict:
+        return {"store_observed": self.store is not None,
+                "store_kind": getattr(self.store, "kind", None),
+                "key_authority": self.keys is not None,
+                "receipt_versions": [1, 2]}
+
+    # -- signing ---------------------------------------------------------------
+    def _sign_and_append(self, before: str, after: str, scope: str, basis: str | None,
+                         annotations: dict) -> dict:
         for name, val in (("before", before), ("after", after), ("scope", scope)):
             if not isinstance(val, str) or not val:
                 raise ValueError(f"{name} must be a non-empty string")
+            if basis is not None and "|" in val:
+                raise ValueError(f"{name} must not contain '|'")
         timestamp = datetime.now(timezone.utc).isoformat()
-        sig = self._priv.sign(receipt_payload(before, after, scope, self.key_id, timestamp))
+        sig = self._priv.sign(receipt_payload(before, after, scope, self.key_id, timestamp, basis))
         rd = {"before": before, "after": after, "scope": scope, "key_id": self.key_id,
               "timestamp": timestamp, "signature": sig.hex()}
-        entry = self._log.append(rd, {
-            "signer": "grafomem-ledger-signer",
+        if basis is not None:
+            rd["basis"] = basis          # inside the signature AND the chain hash
+        entry = self._log.append(rd, {"signer": "grafomem-ledger-signer", "recorded_at": timestamp,
+                                      **annotations})
+        return {"receipt": rd, "entry": entry, "public_key": self.public_key_hex()}
+
+    def sign_receipt(self, *, before: str, after: str, scope: str,
+                     caller: str | None = None, caller_erased_at: str | None = None,
+                     version: int = 1) -> dict:
+        """Sign a CALLER'S CLAIM and append. Nothing in it is checked. The timestamp is the
+        signer's clock (`recorded_at`); the caller's own erase time travels as an annotation.
+
+        version=2 signs the basis into the receipt — every claim `caller` — so the receipt
+        itself says it attests the caller's claim. version=1 is kept for 1.3.0 clients."""
+        if version not in (1, 2):
+            raise ValueError("version must be 1 or 2")
+        basis = None
+        if version == 2:
+            from grafomem.runtime import format_basis
+            basis = format_basis({"before": "caller", "scope": "caller", "after": "caller",
+                                  "key": _key_claim_basis(after)})
+        return self._sign_and_append(before, after, scope, basis, {
             "caller": caller,
             "caller_erased_at": caller_erased_at,
-            "recorded_at": timestamp,
-            "before_basis": "caller_asserted",   # this signer cannot read the caller's store
+            "before_basis": "caller_asserted",   # kept for 1.3.0 readers; v2 signs it
         })
-        return {"receipt": rd, "entry": entry, "public_key": self.public_key_hex()}
+
+    # -- store-observed erasure: begin / complete ---------------------------------
+    def _ticket_bytes(self, t: dict) -> bytes:
+        return (TICKET_PREFIX + "|" + canonical(t)).encode("utf-8")
+
+    def begin_erasure(self, thread_id: str, caller: str | None = None) -> dict:
+        """Read the thread's stored rows ITSELF and return a ticket, signed by this signer,
+        binding thread id, digest and read time. Nothing is deleted here and nothing is
+        logged; the caller deletes next, then calls complete_erasure with the ticket."""
+        if self.store is None:
+            raise SignerRefusal("no_store", "this signer has no store handle; use /v1/sign/receipt")
+        if not isinstance(thread_id, str) or not thread_id or "|" in thread_id:
+            raise ValueError("thread_id must be a non-empty string without '|'")
+        digest, counts = self.store.snapshot(thread_id)
+        ticket = {"v": 1, "ticket_id": os.urandom(16).hex(), "thread_id": thread_id,
+                  "before": digest, "rows": counts,
+                  "begun_at": datetime.now(timezone.utc).isoformat(),
+                  "key_id": self.key_id, "caller": caller}
+        return {"ticket": ticket, "ticket_sig": self._priv.sign(self._ticket_bytes(ticket)).hex()}
+
+    def complete_erasure(self, ticket: dict, ticket_sig: str, after: str, *,
+                         caller: str | None = None, caller_erased_at: str | None = None) -> dict:
+        """Check what can be checked, then sign. Refuses (SignerRefusal) if the ticket isn't
+        this signer's, was already used, the thread still has rows, or a key claim contradicts
+        the signer's own key record."""
+        from cryptography.exceptions import InvalidSignature
+        from grafomem.runtime import format_basis
+        if self.store is None:
+            raise SignerRefusal("no_store", "this signer has no store handle")
+        try:
+            self._priv.public_key().verify(bytes.fromhex(ticket_sig), self._ticket_bytes(ticket))
+        except (InvalidSignature, ValueError, TypeError):
+            raise SignerRefusal("bad_ticket", "ticket was not issued by this signer, or was altered")
+        thread_id = ticket["thread_id"]
+        if not isinstance(after, str) or not after or "|" in after:
+            raise ValueError("after must be a non-empty string without '|'")
+
+        with self._ticket_lock:
+            if ticket["ticket_id"] in self._used_tickets:
+                raise SignerRefusal("ticket_used", "this ticket already produced a receipt")
+
+            # after: read the thread back ourselves
+            now_digest, now_counts = self.store.snapshot(thread_id)
+            remaining = sum(now_counts.values())
+            if remaining:
+                raise SignerRefusal("thread_still_present",
+                                    f"thread {thread_id!r} still has {remaining} stored rows: {now_counts}")
+
+            # key: check the claim against our own record, if we are the key authority
+            key_basis = _key_claim_basis(after)
+            key_note = None
+            if self.keys is not None:
+                rec = self.keys.get(thread_id)
+                if after.startswith("key_destroyed:"):
+                    fp = after.split(":", 1)[1]
+                    if rec is None:
+                        raise SignerRefusal("key_unknown", f"no key record for thread {thread_id!r} at this signer")
+                    if not rec.get("destroyed"):
+                        raise SignerRefusal("key_still_present", f"thread {thread_id!r} key is not destroyed")
+                    if rec.get("fp") != fp:
+                        raise SignerRefusal("key_fingerprint_mismatch",
+                                            f"claimed fp {fp!r}, signer's record {rec.get('fp')!r}")
+                    key_basis = "signer"
+                elif rec is not None and not rec.get("destroyed"):
+                    raise SignerRefusal("key_still_present",
+                                        f"thread {thread_id!r} has a live key at this signer but the claim says no key was destroyed")
+                elif rec is not None:
+                    key_note = "key record already destroyed; claim does not name it"
+
+            basis = format_basis({"before": "signer", "scope": "signer", "after": "signer",
+                                  "key": key_basis, "before_at": ticket["begun_at"]})
+            out = self._sign_and_append(ticket["before"], after, thread_id, basis, {
+                "caller": caller or ticket.get("caller"),
+                "caller_erased_at": caller_erased_at,
+                "ticket_id": ticket["ticket_id"],
+                "rows_before": ticket.get("rows"),
+                "rows_after": now_counts,
+                "store_kind": getattr(self.store, "kind", None),
+                **({"key_note": key_note} if key_note else {}),
+            })
+            self._used_tickets.add(ticket["ticket_id"])
+            return out
 
     def entries(self) -> list[dict]:
         return self._log.entries()
@@ -197,7 +344,7 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
     if not token and not os.environ.get("UNSAFE_LOCAL_DEV"):
         raise RuntimeError("GRAFOMEM_SIGNER_TOKEN is required (or UNSAFE_LOCAL_DEV=1 for local tests)")
 
-    app = FastAPI(title="GRAFOMEM ledger signer", version="0.1.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="GRAFOMEM ledger signer", version="0.2.0", docs_url=None, redoc_url=None)
 
     def _auth(request: Request) -> None:
         if not token:
@@ -207,27 +354,92 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
         if not hmac.compare_digest(got.encode(), token.encode()):
             raise HTTPException(401, "signer: bad or missing bearer token")
 
+    def _refusal(e: SignerRefusal):
+        return HTTPException(409, {"code": e.code, "detail": e.detail})
+
     class SignReceiptRequest(BaseModel):
         before: str
         after: str
         scope: str
         caller: str | None = None
         caller_erased_at: str | None = None
+        receipt_version: int = 1
+
+    class BeginRequest(BaseModel):
+        thread_id: str
+        caller: str | None = None
+
+    class CompleteRequest(BaseModel):
+        ticket: dict
+        ticket_sig: str
+        after: str
+        caller: str | None = None
+        caller_erased_at: str | None = None
+
+    class KeyPut(BaseModel):
+        wrapped: str
+        fp: str
 
     @app.post("/v1/sign/receipt")
     def sign_receipt(req: SignReceiptRequest, request: Request) -> dict:
         _auth(request)
         try:
             return signer.sign_receipt(before=req.before, after=req.after, scope=req.scope,
-                                       caller=req.caller, caller_erased_at=req.caller_erased_at)
+                                       caller=req.caller, caller_erased_at=req.caller_erased_at,
+                                       version=req.receipt_version)
         except ValueError as e:
             raise HTTPException(422, str(e))
+
+    @app.post("/v1/sign/erasure/begin")
+    def begin(req: BeginRequest, request: Request) -> dict:
+        _auth(request)
+        try:
+            return signer.begin_erasure(req.thread_id, caller=req.caller)
+        except SignerRefusal as e:
+            raise _refusal(e)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/v1/sign/erasure/complete")
+    def complete(req: CompleteRequest, request: Request) -> dict:
+        _auth(request)
+        try:
+            return signer.complete_erasure(req.ticket, req.ticket_sig, req.after,
+                                           caller=req.caller, caller_erased_at=req.caller_erased_at)
+        except SignerRefusal as e:
+            raise _refusal(e)
+        except (ValueError, KeyError) as e:
+            raise HTTPException(422, str(e))
+
+    def _keys():
+        if signer.keys is None:
+            raise HTTPException(404, "this signer is not a key authority")
+        return signer.keys
+
+    @app.get("/v1/keys/{thread_id}")
+    def key_get(thread_id: str, request: Request) -> Any:
+        _auth(request)
+        return {"record": _keys().get(thread_id)}
+
+    @app.put("/v1/keys/{thread_id}")
+    def key_put(thread_id: str, body: KeyPut, request: Request) -> Any:
+        _auth(request)
+        from aml.cloud.signer_stores import KeyRecordConflict
+        try:
+            return {"record": _keys().put(thread_id, {"wrapped": body.wrapped, "fp": body.fp})}
+        except KeyRecordConflict as e:
+            raise HTTPException(409, {"code": "key_conflict", "detail": str(e)})
+
+    @app.post("/v1/keys/{thread_id}/tombstone")
+    def key_tombstone(thread_id: str, request: Request) -> Any:
+        _auth(request)
+        return {"fp": _keys().tombstone(thread_id)}
 
     @app.get("/v1/sign/health")
     def health(request: Request) -> Any:
         _auth(request)
         return {"ok": True, "key_id": signer.key_id, "public_key": signer.public_key_hex(),
-                "entries": len(signer.entries())}
+                "entries": len(signer.entries()), **signer.capabilities()}
 
     @app.get("/v1/sign/entries")
     def entries(request: Request) -> Any:
@@ -244,7 +456,9 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
 
 
 def signer_from_env() -> tuple[LedgerSigner, Optional[str]]:
-    """Build the signer from GRAFOMEM_SIGNER_KEY / _KEY_ID / _LOG / _TOKEN."""
+    """Build the signer from GRAFOMEM_SIGNER_KEY / _KEY_ID / _LOG / _TOKEN, plus the optional
+    eyes: GRAFOMEM_SIGNER_STORE (postgresql://… read-only role, or sqlite:///path) and
+    GRAFOMEM_SIGNER_KEYS (path of the signer's key-authority JSON file)."""
     seed = os.environ.get("GRAFOMEM_SIGNER_KEY")
     if not seed:
         if os.environ.get("UNSAFE_LOCAL_DEV"):
@@ -253,4 +467,10 @@ def signer_from_env() -> tuple[LedgerSigner, Optional[str]]:
             raise RuntimeError("GRAFOMEM_SIGNER_KEY (32-byte hex seed) is required")
     key_id = os.environ.get("GRAFOMEM_SIGNER_KEY_ID", "grafomem_ledger_signer")
     log = ChainedJsonlLog(os.environ.get("GRAFOMEM_SIGNER_LOG", "grafomem_signer_log.jsonl"))
-    return LedgerSigner.from_seed_hex(seed, key_id, log), os.environ.get("GRAFOMEM_SIGNER_TOKEN")
+    from aml.cloud.signer_stores import thread_store_from_url, SignerKeyStore
+    store_url = os.environ.get("GRAFOMEM_SIGNER_STORE")
+    keys_path = os.environ.get("GRAFOMEM_SIGNER_KEYS")
+    return (LedgerSigner.from_seed_hex(seed, key_id, log,
+                                       store=thread_store_from_url(store_url) if store_url else None,
+                                       keys=SignerKeyStore(keys_path) if keys_path else None),
+            os.environ.get("GRAFOMEM_SIGNER_TOKEN"))

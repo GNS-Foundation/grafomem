@@ -2,6 +2,30 @@
 
 All notable changes to `langgraph-checkpoint-grafomem` are documented here.
 
+## [1.4.0] — unreleased
+
+Requires `grafomem` ≥ 0.7.0 (receipt v2). ADR-0021, from forum #4137 post 16.
+
+### Added
+- **Receipts say what they attest.** Every receipt is v2, with a signed `basis` per claim
+  (`signer` / `caller` / `none`); `receipt.attests()` reads it. `receipt_to_dict` /
+  `receipt_from_dict` carry it. 1.3.0-and-earlier receipts still verify and read as caller-asserted.
+- **Store-observed receipts.** When the signer has a read-only store handle (Postgres or SQLite),
+  `delete_thread` / `adelete_thread` switch to begin → delete → complete: the `before` digest is
+  the signer's own read, and the signer reads the thread back before it signs. No API change for
+  callers. New `RemoteReceiptSigner.begin_erasure` / `complete_erasure`, `store_observed`,
+  `key_authority`.
+- **`RemoteKeyStore`** (opt-in): the signer holds the only stored copy of each wrapped thread key
+  and checks `key_destroyed:<fp>` itself. `KeyStoreConflict`; `ThreadKeyManager` falls back to the
+  authority's record if another process created the key first.
+- **`SignerRefused`** (subclass of `SignerUnavailable`): the signer was reachable but its own
+  observation contradicted the claim. After the delete it leaves the erasure pending, with the
+  ticket, and nothing is signed.
+
+### Changed
+- `LocalReceiptSigner` and the caller-claim path sign v2 receipts with every claim `caller`.
+- Pending markers keep the signer's ticket; `flush_pending()` completes with it.
+
 ## [1.3.0] — 2026-11-13
 
 ### Added

@@ -41,6 +41,11 @@ class ThreadContextMissing(Exception):
     cross-thread list(). List per thread_id instead."""
 
 
+class KeyStoreConflict(RuntimeError):
+    """A key store refused a put: the thread already has a key (another process created it
+    first), or the thread was crypto-erased and its key is never recreated."""
+
+
 # --- Key store ---------------------------------------------------------------
 
 class KeyStore(Protocol):
@@ -163,7 +168,15 @@ class ThreadKeyManager:
             else:
                 raw = Fernet.generate_key()
                 wrapped = self._kek.encrypt(raw).hex()
-                self._store.put(thread_id, {"wrapped": wrapped, "fp": self._fingerprint(raw), "destroyed": False})
+                try:
+                    self._store.put(thread_id, {"wrapped": wrapped, "fp": self._fingerprint(raw), "destroyed": False})
+                except KeyStoreConflict:
+                    # another process created the key first, or it was destroyed meanwhile:
+                    # use the authority's record, never our unstored key
+                    rec = self._store.get(thread_id)
+                    if rec is None or rec.get("destroyed"):
+                        raise ThreadKeyDestroyed(f"Thread {thread_id} has been crypto-erased.")
+                    raw = self._kek.decrypt(bytes.fromhex(rec["wrapped"]))
             dek = Fernet(raw)
             self._cache[thread_id] = dek
             return dek

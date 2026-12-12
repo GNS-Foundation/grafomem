@@ -795,6 +795,10 @@ def signer(host, port, log_path):
     seed), GRAFOMEM_SIGNER_KEY_ID, GRAFOMEM_SIGNER_TOKEN (bearer, required), GRAFOMEM_SIGNER_LOG.
     Callers — the LangGraph adapter's RemoteReceiptSigner, and the API once cut over — hand
     it a claim; it signs with its key and appends. They hold neither key nor handle.
+
+    Optional (ADR-0021): GRAFOMEM_SIGNER_STORE (postgresql://… SELECT-only role, or
+    sqlite:///path) lets the signer digest a thread and read it back itself; GRAFOMEM_SIGNER_KEYS
+    (path) makes it the authority for per-thread keys. Receipts record which claims it observed.
     """
     import uvicorn
     from aml.cloud.signer import create_signer_app, signer_from_env
@@ -804,5 +808,6 @@ def signer(host, port, log_path):
     app = create_signer_app(s, token)
     click.echo(f"GRAFOMEM ledger signer key_id={s.key_id} public_key={s.public_key_hex()} "
                f"log={os.environ.get('GRAFOMEM_SIGNER_LOG', 'grafomem_signer_log.jsonl')} "
-               f"entries={len(s.entries())} auth={'bearer' if token else 'NONE (UNSAFE_LOCAL_DEV)'}", err=True)
+               f"entries={len(s.entries())} auth={'bearer' if token else 'NONE (UNSAFE_LOCAL_DEV)'} "
+               f"store={s.capabilities()['store_kind'] or 'none'} key_authority={s.keys is not None}", err=True)
     uvicorn.run(app, host=host, port=port, log_level="info")

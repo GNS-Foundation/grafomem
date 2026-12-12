@@ -39,6 +39,7 @@ def receipt_to_dict(r: Receipt) -> dict:
         "key_id": r.key_id,
         "timestamp": r.timestamp,
         "signature": r.signature.hex(),
+        **({"basis": r.basis} if getattr(r, "basis", None) is not None else {}),
     }
 
 
@@ -50,6 +51,7 @@ def receipt_from_dict(d: dict) -> Receipt:
         key_id=d["key_id"],
         timestamp=d["timestamp"],
         signature=bytes.fromhex(d["signature"]),
+        basis=d.get("basis"),
     )
 
 
