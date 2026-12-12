@@ -1,6 +1,7 @@
 """Registry, Selector, Scheduler, Linker, Governance, ExecutionContext, Loader (SPEC-1.0 §2)."""
 from __future__ import annotations
 from dataclasses import dataclass, field
+from typing import Optional
 import numpy as np
 from .contracts import feasible, merge, read
 from .cso import CSO
@@ -148,20 +149,73 @@ class Linker:
         ctx.capabilities = set().union(*[c.capabilities for c in states])
         return ctx
 
+RECEIPT_V2_PREFIX = "grafomem-receipt-v2"
+# Who established each claim in a v2 receipt. "signer" = the signing process observed it itself;
+# "caller" = the process that asked for the receipt said so and the signer did not check;
+# "none" = the receipt makes no such claim (e.g. no key was involved).
+BASIS_KEYS = ("after", "before", "key", "scope")
+BASIS_VALUES = ("signer", "caller", "none")
+
+
+def format_basis(basis: dict) -> str:
+    """Canonical text form of a receipt's basis, as it is signed: sorted `k=v` pairs joined by
+    `;`. Required keys: before, scope, after, key. Optional `before_at` (ISO time the signer
+    read the `before` state)."""
+    missing = [k for k in BASIS_KEYS if k not in basis]
+    if missing:
+        raise ValueError(f"basis is missing {missing}")
+    for k, v in basis.items():
+        if k in BASIS_KEYS and v not in BASIS_VALUES:
+            raise ValueError(f"basis {k}={v!r} not in {BASIS_VALUES}")
+        if not isinstance(v, str) or any(c in v for c in ";=|") or any(c in k for c in ";=|"):
+            raise ValueError(f"basis {k}={v!r} contains a reserved character")
+    return ";".join(f"{k}={basis[k]}" for k in sorted(basis))
+
+
+def parse_basis(text: str | None) -> dict:
+    """Inverse of format_basis. A v1 receipt (no basis) reads as caller-asserted throughout:
+    before 1.4.0 / 0.7.0 no signer checked any claim."""
+    if not text:
+        return {"before": "caller", "scope": "caller", "after": "caller", "key": "caller"}
+    return dict(pair.split("=", 1) for pair in text.split(";"))
+
+
 @dataclass
 class Receipt:
+    """A signed erasure receipt.
+
+    v1 (basis is None) signs `before|after|scope|key_id|timestamp`. v2 adds `basis`, which
+    records, inside the signature, which claims the signer observed itself and which it took
+    from the caller: `grafomem-receipt-v2|before|after|scope|key_id|timestamp|basis`.
+    Stripping or editing the basis breaks the signature; a v1 receipt is read as
+    caller-asserted on every claim (see `parse_basis`).
+    """
     before: str
     after: str
     scope: str
     key_id: str
     timestamp: str
     signature: bytes
+    basis: Optional[str] = None
+
+    @property
+    def version(self) -> int:
+        return 1 if self.basis is None else 2
+
+    def payload(self) -> bytes:
+        if self.basis is None:
+            return f"{self.before}|{self.after}|{self.scope}|{self.key_id}|{self.timestamp}".encode('utf-8')
+        return (f"{RECEIPT_V2_PREFIX}|{self.before}|{self.after}|{self.scope}|{self.key_id}|"
+                f"{self.timestamp}|{self.basis}").encode('utf-8')
+
+    def attests(self) -> dict:
+        """Which claims the signer observed itself vs. took from the caller."""
+        return parse_basis(self.basis)
 
     def verify(self, public_key) -> bool:
-        payload = f"{self.before}|{self.after}|{self.scope}|{self.key_id}|{self.timestamp}".encode('utf-8')
         import cryptography.exceptions
         try:
-            public_key.verify(self.signature, payload)
+            public_key.verify(self.signature, self.payload())
             return True
         except cryptography.exceptions.InvalidSignature:
             return False

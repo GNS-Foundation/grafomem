@@ -82,3 +82,5 @@ manufacture a verifying receipt for either.* Still tamper-evident, never tamper-
 - The adapter's `audit_log()` now reads through the signer; passing both `receipt_log` and
   `receipt_signer` raises.
 - The forum reply (post 4) goes out after this ships, per the operator.
+- Follow-up: the signer still signed whatever claim arrived (forum post 16). [0021](0021-receipts-say-what-the-signer-observed.md)
+  makes the receipt state what was checked and lets the signer observe the store itself.

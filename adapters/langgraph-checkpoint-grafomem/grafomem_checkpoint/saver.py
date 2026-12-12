@@ -131,17 +131,22 @@ class GrafomemCheckpointSaver(BaseCheckpointSaver):
         parts.sort()
         return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
+    def _sign(self, thread_id: str, before: str, after: str, erased_at: str, ticket: dict | None):
+        if ticket is not None:
+            return self._signer.complete_erasure(ticket, after, caller_erased_at=erased_at)
+        return self._signer.sign_and_record(before, after, thread_id, caller_erased_at=erased_at)
+
     def _record(self, thread_id: str, before_digest: str, after: str = "erased",
-                erased_at: str | None = None) -> Receipt | None:
+                erased_at: str | None = None, ticket: dict | None = None) -> Receipt | None:
         """Sign and append through the signer. The erasure has ALREADY happened when this
-        runs; if the signer fails now the thread is erased and unreceipted — a pending
-        marker is written and ReceiptPending raised (or None returned with
-        allow_unreceipted=True). Never a locally-forged stand-in receipt."""
+        runs; if the signer fails or refuses now the thread is erased and unreceipted — a
+        pending marker (with the ticket, if any) is written and ReceiptPending raised (or
+        None returned with allow_unreceipted=True). Never a locally-forged stand-in receipt."""
         erased_at = erased_at or datetime.now(timezone.utc).isoformat()
         try:
-            rcpt, _entry = self._signer.sign_and_record(before_digest, after, thread_id, caller_erased_at=erased_at)
+            rcpt, _entry = self._sign(thread_id, before_digest, after, erased_at, ticket)
         except SignerUnavailable as e:
-            self._pending.add(thread_id, before_digest, after, erased_at, str(e))
+            self._pending.add(thread_id, before_digest, after, erased_at, str(e), ticket=ticket)
             if self._allow_unreceipted:
                 return None
             raise ReceiptPending(thread_id, self._pending.path, e) from e
@@ -153,7 +158,9 @@ class GrafomemCheckpointSaver(BaseCheckpointSaver):
     def flush_pending(self) -> int:
         """Retry every pending (erased-but-unreceipted) thread through the signer. Returns
         how many were receipted; the rest stay pending. Entries recorded this way carry a
-        `caller_erased_at` earlier than their `recorded_at` — the gap is visible."""
+        `caller_erased_at` earlier than their `recorded_at` — the gap is visible. A pending
+        store-observed erasure is completed with its original ticket, so the signer's own
+        `before` read still stands; a refusal (e.g. the thread is back) keeps it pending."""
         items = self._pending.drain()
         if not items:
             return 0
@@ -161,8 +168,7 @@ class GrafomemCheckpointSaver(BaseCheckpointSaver):
         remaining, done = [], 0
         for it in items:
             try:
-                rcpt, _ = self._signer.sign_and_record(it["before"], it["after"], it["thread_id"],
-                                                       caller_erased_at=it["erased_at"])
+                rcpt, _ = self._sign(it["thread_id"], it["before"], it["after"], it["erased_at"], it.get("ticket"))
                 self._receipts[it["thread_id"]] = rcpt
                 done += 1
             except SignerUnavailable:
@@ -214,21 +220,35 @@ class GrafomemCheckpointSaver(BaseCheckpointSaver):
         with _thread_ctx(_thread_id_of(config)):
             return self.inner.put_writes(config, writes, task_id, task_path)
 
-    def delete_thread(self, thread_id: str) -> None:
-        # Fail closed (ADR-0020 F1): no signer, no erasure. Checked BEFORE anything is gone.
+    def _begin(self, thread_id: str) -> dict | None:
+        """Fail closed (ADR-0020 F1): no signer, no erasure — checked BEFORE anything is gone.
+        A store-observing signer (ADR-0021) also reads the thread itself here and returns a
+        ticket; if that read fails, nothing is deleted."""
         self._signer.preflight()
-        # Bind the pre-image BEFORE the data is gone (needs the key alive to read it), then
-        # destroy the key, then record.
-        with _thread_ctx(thread_id):
-            tuples = list(self.inner.list({"configurable": {"thread_id": thread_id}}))
-            before_digest = self._thread_digest(tuples)
-        self.inner.delete_thread(thread_id)
+        if getattr(self._signer, "store_observed", False):
+            return self._signer.begin_erasure(thread_id)
+        return None
+
+    def _finish(self, thread_id: str, ticket: dict | None, caller_digest: str | None) -> None:
         erased_at = datetime.now(timezone.utc).isoformat()
         after = "erased"
         if self._key_manager is not None:
             fp = self._key_manager.destroy_key(thread_id)
             after = f"key_destroyed:{fp}"
-        self._record(thread_id, before_digest, after, erased_at=erased_at)
+        before = ticket["ticket"]["before"] if ticket else caller_digest
+        self._record(thread_id, before, after, erased_at=erased_at, ticket=ticket)
+
+    def delete_thread(self, thread_id: str) -> None:
+        ticket = self._begin(thread_id)
+        caller_digest = None
+        if ticket is None:
+            # Bind the pre-image BEFORE the data is gone (needs the key alive to read it).
+            # This digest is the CALLER's claim; the receipt says so in its signed basis.
+            with _thread_ctx(thread_id):
+                tuples = list(self.inner.list({"configurable": {"thread_id": thread_id}}))
+                caller_digest = self._thread_digest(tuples)
+        self.inner.delete_thread(thread_id)
+        self._finish(thread_id, ticket, caller_digest)
 
     # --- Async Delegated Methods ---
     async def aget_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
@@ -271,16 +291,13 @@ class GrafomemCheckpointSaver(BaseCheckpointSaver):
             return await self.inner.aput_writes(config, writes, task_id, task_path)
 
     async def adelete_thread(self, thread_id: str) -> None:
-        self._signer.preflight()  # fail closed, before anything is gone
-        with _thread_ctx(thread_id):
-            tuples = [
-                t async for t in self.inner.alist({"configurable": {"thread_id": thread_id}})
-            ]
-            before_digest = self._thread_digest(tuples)
+        ticket = self._begin(thread_id)
+        caller_digest = None
+        if ticket is None:
+            with _thread_ctx(thread_id):
+                tuples = [
+                    t async for t in self.inner.alist({"configurable": {"thread_id": thread_id}})
+                ]
+                caller_digest = self._thread_digest(tuples)
         await self.inner.adelete_thread(thread_id)
-        erased_at = datetime.now(timezone.utc).isoformat()
-        after = "erased"
-        if self._key_manager is not None:
-            fp = self._key_manager.destroy_key(thread_id)
-            after = f"key_destroyed:{fp}"
-        self._record(thread_id, before_digest, after, erased_at=erased_at)
+        self._finish(thread_id, ticket, caller_digest)

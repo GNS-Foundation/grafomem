@@ -12,8 +12,10 @@ from .signer import (
     ReceiptSigner,
     LocalReceiptSigner,
     RemoteReceiptSigner,
+    RemoteKeyStore,
     ReceiptPending,
     SignerUnavailable,
+    SignerRefused,
 )
 from .thread_keys import (
     ThreadKeyManager,
@@ -22,6 +24,7 @@ from .thread_keys import (
     InMemoryKeyStore,
     ThreadKeyDestroyed,
     ThreadContextMissing,
+    KeyStoreConflict,
     current_thread_id,
 )
 
@@ -37,6 +40,9 @@ __all__ = [
     "ReceiptSigner",
     "LocalReceiptSigner",
     "RemoteReceiptSigner",
+    "RemoteKeyStore",
+    "SignerRefused",
+    "KeyStoreConflict",
     "ReceiptPending",
     "SignerUnavailable",
     "ThreadKeyManager",

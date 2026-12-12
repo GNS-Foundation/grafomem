@@ -8,7 +8,27 @@ Decision records referenced below live in `docs/decisions/`.
 
 ## [Unreleased]
 
+Planned as **0.7.0**. Companion: `langgraph-checkpoint-grafomem` 1.4.0.
+
+### Added
+- **Erasure receipts say what the signer observed (ADR-0021).** `grafomem.runtime.Receipt` v2
+  carries a signed `basis` — per claim (`before`, `scope`, `after`, `key`), `signer`, `caller`
+  or `none` — inside the signature (`grafomem-receipt-v2|…|basis`). `Receipt.attests()` reads
+  it; v1 receipts still verify and read as caller-asserted throughout. `format_basis` /
+  `parse_basis` exported from `grafomem.runtime`.
+- **The ledger signer can observe the store.** `GRAFOMEM_SIGNER_STORE` (`postgresql://…` with a
+  SELECT-only role, or `sqlite:///path`, opened read-only) enables `POST /v1/sign/erasure/begin`
+  (the signer digests the thread's stored rows itself and returns a ticket it signed) and
+  `POST /v1/sign/erasure/complete` (verifies its own ticket, refuses reuse, reads the thread back,
+  signs only if it is gone; 409 with a code otherwise). New module `aml/cloud/signer_stores.py`.
+- **Optional key authority.** `GRAFOMEM_SIGNER_KEYS` makes the signer the store of per-thread
+  wrapped keys (`GET/PUT /v1/keys/{thread_id}`, `POST …/tombstone`); at complete it checks a
+  `key_destroyed:<fp>` claim against its own tombstone. A destroyed key is never recreated.
+- `/v1/sign/health` reports `store_observed`, `store_kind`, `key_authority`, `receipt_versions`.
+
 ### Changed
+- `POST /v1/sign/receipt` accepts `receipt_version` (default 1, so 1.3.0 clients are unchanged);
+  with 2 the receipt's signed basis says every claim is the caller's.
 - **Licensing made explicit:** the GMP specification (`docs/gmp-spec-v0.2.md`) and the
   conformance suite (`src/aml/eval/conformance.py`, `harness.py`, `metrics.py`) are licensed under Apache-2.0
   (`LICENSE-APACHE`, SPDX header); the rest of the runtime stays MIT. Package metadata now
