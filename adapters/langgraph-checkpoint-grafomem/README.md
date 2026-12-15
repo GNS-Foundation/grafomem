@@ -212,4 +212,4 @@ ciphertext bytes were overwritten, and it depends on the KEK and key store being
 
 ## License
 
-Apache-2.0. © Ulissy s.r.l. · [grafomem.com](https://grafomem.com)
+Apache-2.0. © 2026 GNS Foundation · [grafomem.com](https://grafomem.com)
