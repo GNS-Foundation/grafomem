@@ -93,11 +93,11 @@ def test_chain_mixes_with_other_receipts_and_survives_restart(tmp_path):
 
 def test_erasure_readers_can_tell_an_observation_from_an_erasure(tmp_path):
     """An observation receipt must never read as an erasure claim: its basis says kind=observation,
-    and its `before` is an evidence digest, not a store digest."""
-    from grafomem.runtime import parse_basis
+    and its `before` is an evidence digest, not a store digest. (Parsed here as
+    grafomem.runtime.parse_basis does; that import name can be shadowed by the client SDK in CI.)"""
     s, c, _ = _svc(tmp_path)
     rd = c.post("/v1/sign/observation", headers=H, json=OBS).json()["receipt"]
-    b = parse_basis(rd["basis"])
+    b = dict(pair.split("=", 1) for pair in rd["basis"].split(";"))
     assert b["kind"] == "observation" and b["key"] == "none"
     assert all(b[k] == "caller" for k in ("before", "scope", "after"))
     assert rd["before"].startswith("evidence-sha256:")
