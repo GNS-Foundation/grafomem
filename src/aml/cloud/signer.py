@@ -28,7 +28,10 @@ POST /v1/sign/receipt   {before, after, scope, caller?, caller_erased_at?}
 POST /v1/sign/erasure/begin     {thread_id, caller?}            → {ticket, ticket_sig}   (needs a store)
 POST /v1/sign/erasure/complete  {ticket, ticket_sig, after, …}  → as /v1/sign/receipt, or 409 {code}
 GET/PUT /v1/keys/{thread_id}, POST /v1/keys/{thread_id}/tombstone                        (key authority)
-GET  /v1/sign/health    → {ok, key_id, public_key(hex), entries, store_observed, store_kind, key_authority}
+POST /v1/sign/observation {subject, state, level, evidence, observer, observed_at?, ref?, caller?}
+                        → as /v1/sign/receipt                          (opt-in: GRAFOMEM_SIGNER_OBSERVATIONS)
+GET  /v1/sign/health    → {ok, key_id, public_key(hex), entries, store_observed, store_kind, key_authority,
+                           observations}
 GET  /v1/sign/entries   → [entry, ...]           (read-only)
 GET  /v1/sign/verify    → {ok, problems, entries}
 
@@ -41,11 +44,19 @@ the chain are what an auditor checks.
 
 Auth: every request carries `Authorization: Bearer <GRAFOMEM_SIGNER_TOKEN>`; compared in
 constant time. The service refuses to start without a token unless UNSAFE_LOCAL_DEV=1.
+
+Observation receipts (ADR-0022): a system that checked a governance state itself (for example a
+control plane that probed a gateway after revoking a key) hands the signer what it observed. The
+signer digests the evidence, signs a v2 receipt whose basis says `kind=observation`, the
+observation level and who observed (every claim `caller`: the signer saw none of it), and appends
+it to its chain. Only the digest is kept; the evidence stays with the observer. Off by default so
+an erasure signer's log never mixes in other entries; run a separate signer for observations.
 """
 import hashlib
 import hmac
 import json
 import os
+import re
 import threading
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -167,6 +178,29 @@ def verify_entries(entries: list[dict], public_key) -> tuple[bool, list[str]]:
     return (not problems, problems)
 
 
+# ── observation receipts (ADR-0022) ─────────────────────────────────────────
+
+OBSERVATION_DIGEST_PREFIX = "evidence-sha256:"
+MAX_EVIDENCE_BYTES = 64 * 1024
+_TOKEN = re.compile(r"^[a-z0-9][a-z0-9.-]{0,63}$")            # level, observer
+_STATE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")    # recorded state
+_INSTANT = re.compile(r"^[0-9T:.+Z-]{10,40}$")                # ISO-8601 instant, no reserved chars
+
+
+def evidence_digest(evidence: dict) -> str:
+    """What an observation receipt signs in place of the evidence: sha256 over canonical JSON
+    (sorted keys, no spaces, ASCII). Anyone holding the evidence recomputes it."""
+    return OBSERVATION_DIGEST_PREFIX + hashlib.sha256(canonical(evidence).encode("utf-8")).hexdigest()
+
+
+def observation_matches(receipt_dict: dict, evidence: dict) -> bool:
+    """True if this receipt is an observation receipt and `evidence` is what it was signed over.
+    Checks content only; the signature and chain are checked by verify_entries / verify_log."""
+    basis = receipt_dict.get("basis") or ""
+    pairs = dict(p.split("=", 1) for p in basis.split(";") if "=" in p)
+    return pairs.get("kind") == "observation" and receipt_dict.get("before") == evidence_digest(evidence)
+
+
 # ── the signer ───────────────────────────────────────────────────────────────
 
 TICKET_PREFIX = "grafomem-erasure-ticket-v1"
@@ -199,12 +233,13 @@ class LedgerSigner:
     """
 
     def __init__(self, private_key, key_id: str, log: ChainedJsonlLog, *,
-                 store=None, keys=None) -> None:
+                 store=None, keys=None, observations: bool = False) -> None:
         self._priv = private_key
         self.key_id = key_id
         self._log = log
         self.store = store
         self.keys = keys
+        self.observations = observations
         self._ticket_lock = threading.Lock()
         # a ticket completes once: the used set is rebuilt from the log on start
         self._used_tickets = {e.get("ticket_id") for e in log.entries() if e.get("ticket_id")}
@@ -228,6 +263,7 @@ class LedgerSigner:
         return {"store_observed": self.store is not None,
                 "store_kind": getattr(self.store, "kind", None),
                 "key_authority": self.keys is not None,
+                "observations": self.observations,
                 "receipt_versions": [1, 2]}
 
     # -- signing ---------------------------------------------------------------
@@ -266,6 +302,39 @@ class LedgerSigner:
             "caller": caller,
             "caller_erased_at": caller_erased_at,
             "before_basis": "caller_asserted",   # kept for 1.3.0 readers; v2 signs it
+        })
+
+    # -- observation receipts (ADR-0022) -----------------------------------------
+    def sign_observation(self, *, subject: str, state: str, level: str, evidence: dict,
+                         observer: str, observed_at: str | None = None, ref: str | None = None,
+                         caller: str | None = None) -> dict:
+        """Sign what ANOTHER system observed. Nothing in it is checked against the world: the
+        basis says every claim is `caller`, with `kind=observation`, the observer's `level`
+        and `observer` name signed in. The receipt maps: scope = subject, before = digest of the
+        evidence, after = the state the observer recorded."""
+        if not self.observations:
+            raise SignerRefusal("observations_off", "this signer does not sign observations "
+                                "(GRAFOMEM_SIGNER_OBSERVATIONS)")
+        if not isinstance(subject, str) or not subject or len(subject) > 256 or "|" in subject:
+            raise ValueError("subject must be a non-empty string without '|', at most 256 characters")
+        if not isinstance(state, str) or not _STATE.match(state):
+            raise ValueError("state must match " + _STATE.pattern)
+        for name, val in (("level", level), ("observer", observer)):
+            if not isinstance(val, str) or not _TOKEN.match(val):
+                raise ValueError(f"{name} must match " + _TOKEN.pattern)
+        if observed_at is not None and (not isinstance(observed_at, str) or not _INSTANT.match(observed_at)):
+            raise ValueError("observed_at must be an ISO-8601 instant")
+        if not isinstance(evidence, dict) or not evidence:
+            raise ValueError("evidence must be a non-empty JSON object")
+        if len(canonical(evidence).encode("utf-8")) > MAX_EVIDENCE_BYTES:
+            raise ValueError(f"evidence exceeds {MAX_EVIDENCE_BYTES} bytes")
+        basis = {"before": "caller", "scope": "caller", "after": "caller", "key": "none",
+                 "kind": "observation", "level": level, "observer": observer}
+        if observed_at is not None:
+            basis["observed_at"] = observed_at
+        return self._sign_and_append(evidence_digest(evidence), state, subject, format_basis(basis), {
+            "caller": caller,
+            "ref": ref,
         })
 
     # -- store-observed erasure: begin / complete ---------------------------------
@@ -397,6 +466,16 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
         caller: str | None = None
         caller_erased_at: str | None = None
 
+    class ObservationRequest(BaseModel):
+        subject: str
+        state: str
+        level: str
+        evidence: dict
+        observer: str
+        observed_at: str | None = None
+        ref: str | None = None
+        caller: str | None = None
+
     class KeyPut(BaseModel):
         wrapped: str
         fp: str
@@ -430,6 +509,20 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
         except SignerRefusal as e:
             raise _refusal(e)
         except (ValueError, KeyError) as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/v1/sign/observation")
+    def sign_observation(req: ObservationRequest, request: Request) -> dict:
+        _auth(request)
+        if not signer.observations:
+            raise HTTPException(404, "this signer does not sign observations")
+        try:
+            return signer.sign_observation(subject=req.subject, state=req.state, level=req.level,
+                                           evidence=req.evidence, observer=req.observer,
+                                           observed_at=req.observed_at, ref=req.ref, caller=req.caller)
+        except SignerRefusal as e:
+            raise _refusal(e)
+        except ValueError as e:
             raise HTTPException(422, str(e))
 
     def _keys():
@@ -479,7 +572,8 @@ def create_signer_app(signer: LedgerSigner, token: str | None):
 def signer_from_env() -> tuple[LedgerSigner, Optional[str]]:
     """Build the signer from GRAFOMEM_SIGNER_KEY / _KEY_ID / _LOG / _TOKEN, plus the optional
     eyes: GRAFOMEM_SIGNER_STORE (postgresql://… read-only role, or sqlite:///path) and
-    GRAFOMEM_SIGNER_KEYS (path of the signer's key-authority JSON file)."""
+    GRAFOMEM_SIGNER_KEYS (path of the signer's key-authority JSON file), and
+    GRAFOMEM_SIGNER_OBSERVATIONS=1 to sign observation receipts (ADR-0022)."""
     seed = os.environ.get("GRAFOMEM_SIGNER_KEY")
     if not seed:
         if os.environ.get("UNSAFE_LOCAL_DEV"):
@@ -493,5 +587,6 @@ def signer_from_env() -> tuple[LedgerSigner, Optional[str]]:
     keys_path = os.environ.get("GRAFOMEM_SIGNER_KEYS")
     return (LedgerSigner.from_seed_hex(seed, key_id, log,
                                        store=thread_store_from_url(store_url) if store_url else None,
-                                       keys=SignerKeyStore(keys_path) if keys_path else None),
+                                       keys=SignerKeyStore(keys_path) if keys_path else None,
+                                       observations=os.environ.get("GRAFOMEM_SIGNER_OBSERVATIONS") == "1"),
             os.environ.get("GRAFOMEM_SIGNER_TOKEN"))
