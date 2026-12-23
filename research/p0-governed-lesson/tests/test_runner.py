@@ -134,7 +134,7 @@ def test_a0_adds_nothing_and_other_arms_are_not_silently_a0(tmp_path):
     first = m.calls[0][0]["content"]
     assert context.NOTES_HEADING.strip() not in first
     assert context.NOTES_HEADING.strip() in context.compose("prompt", "some note")  # probe: the check can see it
-    for arm in ("A1", "A2", "A3", "A4", "oracle"):
+    for arm in ("A1", "A3", "A4", "nonsense"):
         with pytest.raises(NotImplementedError):
             context.provider(arm)
 

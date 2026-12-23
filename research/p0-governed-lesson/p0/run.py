@@ -5,6 +5,10 @@
   python -m p0.run a0-estimate --out DIR [--model M] [--dry-run]
       One A0 run on each of the 30 held-out tasks (SPEC §11 Amendment 1): a cheap
       estimate of headroom per quirk before the calibration gate. Not scored.
+  python -m p0.run calibrate   --out DIR [--model M] [--dry-run]
+      The calibration gate (SPEC §5, Amendment 2): cursor and idempotency, A0 vs oracle,
+      5 tasks x 3 reps, 60 runs. Cells that already have a scored run are not run again, so
+      repeating the command finishes an interrupted calibration and never adds extra reps.
   python -m p0.run status --out DIR
       Unclosed runs and spend against the €500 cap.
 
@@ -24,17 +28,20 @@ import uuid
 from collections import defaultdict
 from pathlib import Path
 
+from . import calibrate
 from .agent import run_task
+from .lessons import digest as lessons_digest
 from .model import AnthropicModel, FakeModel, tool_use
 from .pricing import CAP_EUR, CHECKPOINT_EUR
-from .records import BudgetExhausted, Ledger, utcnow
+from .records import BudgetExhausted, Ledger, runner_digest, utcnow
 from .reference import source
 from .spec import generate
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
-KINDS = {
-    "formation": lambda t: t.role == "formation",
-    "a0-estimate": lambda t: t.role == "heldout",
+KINDS = {  # each kind lists its (task, arm, rep) cells
+    "formation": lambda: [(t, "A0", 1) for t in generate() if t.role == "formation"],
+    "a0-estimate": lambda: [(t, "A0", 1) for t in generate() if t.role == "heldout"],
+    calibrate.KIND: calibrate.cells,
 }
 
 
@@ -54,14 +61,30 @@ def _fake_for(spec) -> FakeModel:
 
 
 def run_schedule(kind: str, out: Path, model_id: str, dry_run: bool, seed: int, model_factory=None) -> int:
-    tasks = [t for t in generate() if KINDS[kind](t)]
-    order = tasks[:]
-    random.Random(f"{seed}:{kind}").shuffle(order)
+    order = KINDS[kind]()
+    random.Random(f"{seed}:{kind}").shuffle(order)  # shuffling cells interleaves the arms in time
     ledger = Ledger(out / "ledger.jsonl")
+    ledger_model = "fake" if dry_run else model_id
+
+    def scored():
+        return calibrate.scored_runs(ledger, ledger_model, runner_digest(), lessons_digest())
+
+    if kind == calibrate.KIND:
+        try:
+            done = scored()
+        except calibrate.MixedCalibration as e:
+            print(e, file=sys.stderr)
+            return 5
+        order = [(t, a, r) for t, a, r in order if calibrate.key(t.task_id, a, r) not in done]
+        if done:
+            print(f"{len(done)} cells already have a scored run; {len(order)} left")
+        if not order:
+            print(calibrate.report(done, ledger.spend_eur()))
+            return status(out)
     sched_id = uuid.uuid4().hex
     (out / f"schedule-{sched_id}.json").write_text(json.dumps({
         "schedule_id": sched_id, "kind": kind, "created_utc": utcnow(), "seed": seed,
-        "model": "fake" if dry_run else model_id, "order": [(t.task_id, "A0", 1) for t in order]}, indent=1))
+        "model": ledger_model, "order": [(t.task_id, a, r) for t, a, r in order]}, indent=1))
     model = None
     if model_factory is not None:
         model = model_factory()
@@ -71,17 +94,17 @@ def run_schedule(kind: str, out: Path, model_id: str, dry_run: bool, seed: int, 
             print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
             return 2
         model = AnthropicModel(model_id, key)
-    print(f"{kind} schedule {sched_id}: {len(order)} runs, model {'fake' if dry_run else model_id}, out {out}")
+    print(f"{kind} schedule {sched_id}: {len(order)} runs, model {ledger_model}, out {out}")
     by_quirk = defaultdict(list)
-    for t in order:
+    for t, arm, rep in order:
         m = _fake_for(t) if (dry_run and model_factory is None) else model
         try:
-            r = run_task(t, "A0", 1, m, ledger, out, schedule_id=sched_id)
+            r = run_task(t, arm, rep, m, ledger, out, schedule_id=sched_id, kind=kind)
         except BudgetExhausted as e:
             print(e, file=sys.stderr)
             return 3
         mark = {True: "PASS", False: "FAIL", None: "INFRA"}[r.passed]
-        print(f"{mark:5} {t.task_id:28} stop={r.stop:14} turns={r.turns:2} tokens={r.billed_tokens:6} "
+        print(f"{mark:5} {t.task_id:28} {arm:6} rep={rep} stop={r.stop:14} turns={r.turns:2} tokens={r.billed_tokens:6} "
               f"${r.cost_usd:.4f}  {r.reason[:70]}")
         if r.passed is not None:
             by_quirk[t.quirk].append(r.passed)
@@ -89,7 +112,11 @@ def run_schedule(kind: str, out: Path, model_id: str, dry_run: bool, seed: int, 
             print("\nfatal provider error: stopping the schedule (check the API key / permissions)", file=sys.stderr)
             status(out)
             return 4
-    if by_quirk:
+    if kind == calibrate.KIND:
+        print(calibrate.report(scored(), ledger.spend_eur()))
+        if dry_run:
+            print("DRY RUN: the fake model always writes the correct solution, so this verdict means nothing.")
+    elif by_quirk:
         print("\nA0 pass rate by quirk (not scored; gate band is 10–60%):")
         for q, v in sorted(by_quirk.items()):
             print(f"  {q:14} {sum(v)}/{len(v)}")

@@ -15,6 +15,7 @@ from pathlib import Path
 from . import CORPUS_VERSION
 from .context import compose, provider, sha256
 from .evaluate import evaluate
+from .lessons import digest as lessons_digest
 from .mockapi import MockServer
 from .model import ProviderError
 from .pricing import billed_tokens, request_cost_usd
@@ -46,7 +47,8 @@ class RunResult:
 
 
 def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir: Path,
-             turn_limit: int = TURN_LIMIT, token_cap: int = TOKEN_CAP, schedule_id: str | None = None) -> RunResult:
+             turn_limit: int = TURN_LIMIT, token_cap: int = TOKEN_CAP, schedule_id: str | None = None,
+             kind: str | None = None) -> RunResult:
     ledger.check_budget()
     run_id = uuid.uuid4().hex
     run_dir = Path(out_dir) / run_id
@@ -58,11 +60,12 @@ def run_task(spec: TaskSpec, arm: str, rep: int, model, ledger: Ledger, out_dir:
         template = render(spec)
         prompt = compose(template.replace("{BASE_URL}", dev.base_url), ctx_text)
         ledger.open({
-            "run_id": run_id, "schedule_id": schedule_id, "task_id": spec.task_id,
+            "run_id": run_id, "schedule_id": schedule_id, "kind": kind, "task_id": spec.task_id,
             "display_id": display_id(spec), "quirk": spec.quirk, "role": spec.role, "arm": arm, "rep": rep,
             "model": model_id, "turn_limit": turn_limit, "token_cap": token_cap,
             "corpus_version": CORPUS_VERSION, "corpus_digest": corpus_digest(generate()),
-            "runner_digest": runner_digest(), "prompt_sha256": sha256(template),
+            "runner_digest": runner_digest(), "lessons_digest": lessons_digest(),
+            "prompt_sha256": sha256(template),
             "context_sha256": sha256(ctx_text), "receipt": receipt,
             "started_utc": utcnow(),
         })
