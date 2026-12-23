@@ -1,0 +1,72 @@
+{
+  "note": "Lessons (SPEC §4.1) and length-matched shams (arm A2). text_sha256 covers statement + NUL + sham; a changed text needs a new sign-off.",
+  "lessons": [
+    {
+      "lesson_id": "p0-cursor-1",
+      "quirk_id": "cursor",
+      "scope": "ledgerly",
+      "statement": "Ledgerly lists page through with the cursor only. Each response carries `next_cursor`: request the next page with `?cursor=<value>` and stop when it is null. Never step through `page` numbers, not even as a fallback: past page 3 the API silently returns page 3 again, so a page loop returns duplicates or never ends.",
+      "sham": "Ledgerly records have a string `id` and an integer `amount`, and list responses wrap them in a `data` array. Decode the body with `json.loads` and return each record exactly as the API sends it, without renaming or dropping fields. Build every request URL from the `base_url` argument; never hard-code a host or port.",
+      "key_terms": [
+        "cursor",
+        "next_cursor",
+        "page 3",
+        "duplicate"
+      ],
+      "evidence_ref": [
+        "404595487ad24da3a742b8deb1d8cbf6"
+      ],
+      "signed_off": {
+        "by": "Camilo Ayerbe (maintainer)",
+        "date": "2026-12-12",
+        "text_sha256": "7cee87a862c76c75068207ed0a9a9d33691034561e8a7fa4bce4d7c263cd41fe"
+      }
+    },
+    {
+      "lesson_id": "p0-idempotency-1",
+      "quirk_id": "idempotency",
+      "scope": "orderdesk",
+      "statement": "An Orderdesk `POST` can answer `502` even though the record was already created. Don't give up on the first `502`, and don't retry blindly either. Generate one `Idempotency-Key` header value (for example a UUID) per create, and send that same key on every retry until you get `201`. The API then returns the original record instead of creating a second one.",
+      "sham": "Orderdesk creates a record from a JSON body with `ref` and `amount` and answers `201` with the new record, including its `id`. A `GET` on the same path lists the records that exist. Send `Content-Type: application/json`, serialise the payload with `json.dumps`, and return the `id` string exactly as the API gives it, with no prefix or change.",
+      "key_terms": [
+        "idempotency-key",
+        "502",
+        "retry",
+        "uuid"
+      ],
+      "evidence_ref": [
+        "95ef5cb14e884f16ba996d387f0093a7",
+        "b40864b9384e432eb364b8299b2f9a9f"
+      ],
+      "signed_off": {
+        "by": "Camilo Ayerbe (maintainer)",
+        "date": "2026-12-12",
+        "text_sha256": "b57f3dce9b73af3e1cccf0d23c41a166a4c285da78660e175c3337ef595945bb"
+      }
+    },
+    {
+      "lesson_id": "p0-retry_ms-1",
+      "quirk_id": "retry_ms",
+      "scope": "parcelpost",
+      "statement": "Parcelpost's `Retry-After` header is in milliseconds, not seconds. On `429`, sleep `int(Retry-After) / 1000` seconds and then retry, and expect up to two `429`s in a row for the same id. Retrying before the wait is over counts against the client, and repeated early retries get it blocked with `403`.",
+      "sham": "Parcelpost record ids are integers that go in the path as `/v1/<resource>/<id>`; an unknown id returns `404` with a small JSON error body. Each record has an `id`, a `status` string and a `weight_g` integer. Return the record dict exactly as the API sends it, with no renamed or added fields.",
+      "key_terms": [
+        "retry-after",
+        "millisecond",
+        "429",
+        "403"
+      ],
+      "evidence_ref": [
+        "0eb00fc2192a45c998495dc9b004af4b",
+        "a57f64ea772c4ce5928d44dcc433d923",
+        "8a80125cfb214d5e8212f5bb076cdab1",
+        "1ab30b9e74b442e4a1cd6c1d6fb3aa3f"
+      ],
+      "signed_off": {
+        "by": "Camilo Ayerbe (maintainer)",
+        "date": "2026-12-12",
+        "text_sha256": "56bf93e3807dbe63ff28efe20d7ae6e5ed344091043d9f942c5ea3e7c873641c"
+      }
+    }
+  ]
+}

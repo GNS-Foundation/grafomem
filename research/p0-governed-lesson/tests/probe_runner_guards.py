@@ -21,17 +21,25 @@ M = [
  ("sandbox import path not restored", "p0/_sandbox.py", "    sys.path.insert(0, os.getcwd())", "    pass", "test_run_python_can_import_solution"),
  ("fatal provider error ignored", "p0/run.py", "        if r.fatal:", "        if False:", "test_fatal_provider_error_stops"),
  ("401 not marked fatal", "p0/model.py", "fatal=e.code in FATAL_HTTP", "fatal=False", "test_real_client_marks_401_fatal"),
+ ("lesson delivered outside its scope", "p0/lessons.py", "if x.scope == spec.family)", "if x.quirk_id == spec.quirk)", "test_lesson_and_sham_only_inside_scope"),
+ ("edited lesson accepted", "p0/lessons.py", 'if sign.get("text_sha256") != text_sha256(e["statement"], e["sham"]):', "if False:", "test_edited_text"),
+ ("unsigned lesson accepted", "p0/lessons.py", 'if not sign.get("by") or not sign.get("date"):', "if False:", "test_unsigned"),
+ ("oracle sends the sham", "p0/context.py", "return lesson.statement", "return lesson.sham", "test_oracle_prompt_carries_the_lesson"),
+ ("gate decided per quirk", "p0/calibrate.py", 'return "PASS" if rates(scored).ok', 'return "PASS" if all(rates(scored, q).ok for q in QUIRKS)', "test_gate_is_pooled"),
+ ("verdict on partial data", "p0/calibrate.py", 'return "INCOMPLETE"\n', "pass\n", "test_no_verdict_on_partial"),
+ ("rerun adds extra reps", "p0/run.py", "not in done]", "is not None]", "test_calibrate_resumes"),
+ ("estimate counted as calibration", "p0/calibrate.py", 'o.get("kind") != KIND or ', "", "test_estimate_runs_never_count"),
 ]
 ok = True
 for name, f, old, new, test in M:
     p = root / f; orig = p.read_text()
     assert old in orig, (name, old)
     p.write_text(orig.replace(old, new, 1))
-    r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "-q", "-p", "no:cacheprovider", "-k", test], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "tests/test_calibration.py", "-q", "-p", "no:cacheprovider", "-k", test], capture_output=True, text=True)
     p.write_text(orig)
     red = r.returncode != 0
     ok &= red
     print(("RED  (caught)" if red else "GREEN (MISSED)"), "-", name)
-r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True)
+r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "tests/test_calibration.py", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True)
 print("restored:", r.stdout.strip().splitlines()[-1])
 sys.exit(0 if ok else 1)

@@ -154,3 +154,32 @@ Every run writes a record **from the runner, before and after the model session*
 
 **Against §5:** this amendment **is the one permitted quirk adjustment**. If calibration then finds A0 above 60%, the next step is the §3 model fallback. If calibration fails a second time, K1 applies. Dropping quirks from the set (§2) or any further change to how visible a quirk is would each need its own amendment, recorded as such.
 
+### Amendment 2 — 2026-12-23: §5 counts the pooled A0 rate
+
+**Runs before this amendment:** no calibration run. The A0 results below were known, and none of them is scored.
+
+| runs (corpus 0.2.0, arm A0) | model | schedules | cursor | idempotency | cost |
+|---|---|---|---|---|---|
+| A0 estimate, 30 held-out tasks | `claude-sonnet-5-5` | 1 | 5/5 | 5/5 | €1.01 |
+| A0 estimate, 30 held-out tasks | `claude-haiku-5-5` | 3 | 11/15 | 1/15 | €0.22 |
+| formation, 6 tasks | `claude-sonnet-5-5` | 2 | 1/2 | 2/2 | €0.43 |
+| formation, 6 tasks | `claude-haiku-5-5` | 2 | 2/2 | 0/2 | €0.03 |
+
+One schedule per row was planned. The extra schedules are unplanned repeats and are reported as such.
+
+**What was ambiguous:** §5 says "proceed only if A0 pass rate is 10–60% and oracle ≥ A0 + 30 pp" over 2 quirks × 5 tasks. It does not say whether the rates are pooled over both quirks or must hold for each quirk.
+
+**What is decided**
+
+1. **The gate uses pooled rates.** One A0 rate and one oracle rate, each over its 30 runs (2 quirks × 5 tasks × 3 reps). Both ends of the band are included.
+2. **The per-quirk rates are always reported next to the pooled result.** If the pooled gate passes and a quirk would not pass on its own, the calibration report says so.
+3. **The calibration quirks are `cursor` and `idempotency`**, the two nearest the band in the estimates. They are fixed in the code, not a command-line option.
+4. **No verdict on partial data.** The gate reports a result only when all 60 cells have a scored run. An infra failure or an unobserved run is run again; a cell with a scored run is not.
+
+**This choice was made after seeing the estimates, and they favour it.** On Haiku's estimate the pooled A0 rate is 12/30 = 40%, inside the band, while cursor (73%) and idempotency (7%) are each outside it. The per-quirk reading would probably have failed. The reasons for pooling are that it is the literal reading of a single "A0 pass rate", and that a quirk near 0% that a lesson fixes is a valid test of delivery. The reason against it is that pooling can average a quirk that is too easy with one that is too hard, which is why item 2 is mandatory.
+
+**Lessons (§4.1):** `lessons/lessons.json` holds three lessons and their shams (arm A2), signed off by the maintainer on 2026-12-12: `cursor`, `idempotency`, `retry_ms`. `local_tz`, `partial_batch` and `soft_delete` have no lesson, because neither model failed their formation task on corpus 0.2.0.
+
+**What did not change:** the thresholds (10–60%, 30 pp), the tasks, metrics, budget, kill criteria, and the order in §3 and §5: Sonnet first, then the Haiku fallback, then K1.
+
+**Still open, each needing its own amendment before the main runs:** which quirks the main runs use, since three have no lesson; and whether a quirk at 0% without help (`retry_ms`) can be used.
