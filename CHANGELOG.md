@@ -6,7 +6,7 @@ released separately and has its own changelog under `adapters/`.
 
 Decision records referenced below live in `docs/decisions/`.
 
-## [0.7.0] — 2026-12-12
+## [0.7.0] — 2026-12-23
 
 Store-verified erasure receipts (ADR-0021). Companion: `langgraph-checkpoint-grafomem` 1.4.0.
 
@@ -25,6 +25,10 @@ Store-verified erasure receipts (ADR-0021). Companion: `langgraph-checkpoint-gra
   wrapped keys (`GET/PUT /v1/keys/{thread_id}`, `POST …/tombstone`); at complete it checks a
   `key_destroyed:<fp>` claim against its own tombstone. A destroyed key is never recreated.
 - `/v1/sign/health` reports `store_observed`, `store_kind`, `key_authority`, `receipt_versions`.
+- **Observation receipts (ADR-0022), off by default.** `GRAFOMEM_SIGNER_OBSERVATIONS=1` enables
+  `POST /v1/sign/observation`: the signer signs what another system observed as a receipt v2 whose
+  signed basis names the observer and says every claim is the caller's. Existing verifiers verify
+  these entries unchanged.
 
 ### Changed
 - `POST /v1/sign/receipt` accepts `receipt_version` (default 1, so 1.3.0 clients are unchanged);
