@@ -1,7 +1,7 @@
 # 0021 — Receipts say what the signer observed, and the signer observes the store
 
-**Status:** built 2026-12-12 (grafomem 0.7.0, langgraph-checkpoint-grafomem 1.4.0), pending the
-operator's review. · **Relates to:** [0015](0015-checkpointer-crypto-erasure-stays-adapter-local.md),
+**Status:** accepted; built 2026-12-12, released 2026-12-23 (grafomem 0.7.0,
+langgraph-checkpoint-grafomem 1.4.0). · **Relates to:** [0015](0015-checkpointer-crypto-erasure-stays-adapter-local.md),
 [0016](0016-erasure-certificates-are-factual.md), [0020](0020-erasure-signer-is-not-the-caller.md).
 Trigger: forum.langchain.com #4137, post 16 — the fifth criterion, after C1 (content-bound), C2
 (chained, append-only), C3 (key destroyed) and C4 (signer ≠ caller): **C5, the signer checks the claim.**

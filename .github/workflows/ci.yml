@@ -228,6 +228,51 @@ jobs:
           "
           echo "Lint passed: FSL codebase clean"
 
+  adapter-postgres:
+    # Runs the LangGraph checkpointer's tests WITH Postgres. test-runtime has no database, so the
+    # store-observed Postgres test (ADR-0021) was skipped there, and that job may fail without
+    # turning CI red. This one gates: any skipped test fails it.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: grafomem
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: grafomem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[runtime,server,dev]"
+          pip install -e "adapters/langgraph-checkpoint-grafomem[dev]"
+          pip install langgraph-checkpoint-postgres "psycopg[binary]"
+
+      - name: Run adapter tests (no skips allowed)
+        shell: bash
+        env:
+          GRAFOMEM_TEST_PG_DSN: postgresql://grafomem:dev@localhost:5432/grafomem
+        run: |
+          pytest adapters/langgraph-checkpoint-grafomem/tests/ -v -rs --tb=short | tee adapter-tests.log
+          if grep -q "SKIPPED" adapter-tests.log; then
+            echo "FAILED: an adapter test was skipped"
+            exit 1
+          fi
+
   secret-scan:
     # FULL-TREE custom secret scanning on every run (was diff-scoped, which was structurally
     # blind to anything already committed — that blind spot let a plain postgresql:// prod
