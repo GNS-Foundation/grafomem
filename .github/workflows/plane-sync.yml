@@ -5,10 +5,11 @@
 # Until all four are set, the job prints a notice and does nothing.
 name: Plane sync
 
-# pull_request_target runs this file and the script as they are on main, so a PR cannot change
-# the rules applied to it. Never check out or run the PR's own code in this workflow.
+# Not pull_request_target: GitHub blocks it by default in public repositories since 2026-12-02.
+# The script is checked out from main, so a PR's own version of it is never used. PRs from forks
+# get no secrets and are skipped.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, edited, reopened, ready_for_review, converted_to_draft, closed]
 
