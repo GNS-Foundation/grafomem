@@ -64,11 +64,15 @@ def factory(request, tmp_path):
     return lambda: PostgresGMPBackend(TEST_DB_URL)
 
 
-def _client(factory):
+@pytest.fixture
+def client(factory):
+    """Entered, so every request runs on one event-loop thread, as under uvicorn. Otherwise TestClient starts a
+    thread per request, and SQLite refuses a store's connection unless the OS happens to reuse the thread id."""
     from fastapi.testclient import TestClient
     from aml.server.app import create_app
     app = create_app(factory, auth_mode="token", tokens={"tok-a": "tenant_a", "tok-b": "tenant_b"})
-    return TestClient(app)
+    with TestClient(app) as c:
+        yield c
 
 
 def _h(tok):
@@ -94,8 +98,8 @@ def _audit(c, tok, store):
 
 # ---- 1. tenant scope ----------------------------------------------------------------------------------------------
 
-def test_store_audit_never_returns_another_tenants_memories(factory):
-    c = _client(factory)
+def test_store_audit_never_returns_another_tenants_memories(client):
+    c = client
     sa, sb = _store(c, "tok-a"), _store(c, "tok-b")
     _write(c, "tok-a", sa, SECRET_A)
     _write(c, "tok-b", sb, "tenant-b-own-fact")
@@ -109,8 +113,8 @@ def test_store_audit_never_returns_another_tenants_memories(factory):
 
 # ---- 2. store scope -------------------------------------------------------------------------------------------------
 
-def test_store_audit_never_returns_the_tenants_other_stores(factory):
-    c = _client(factory)
+def test_store_audit_never_returns_the_tenants_other_stores(client):
+    c = client
     x, y = _store(c, "tok-a"), _store(c, "tok-a")
     _write(c, "tok-a", x, "fact-in-store-x")
     _write(c, "tok-a", y, "fact-in-store-y")
@@ -125,9 +129,9 @@ def _mcp(server, name, args):
     return json.loads(out[0].text)
 
 
-def test_mcp_list_memories_never_returns_a_tenants_memories(factory):
+def test_mcp_list_memories_never_returns_a_tenants_memories(client, factory):
     from aml.server.mcp import create_mcp_server
-    c = _client(factory)
+    c = client
     sa = _store(c, "tok-a")
     _write(c, "tok-a", sa, SECRET_A)
     # 0018: an MCP process is bound to ONE tenant (a MULTI_TENANT backend refuses to
