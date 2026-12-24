@@ -1,0 +1,35 @@
+# Moves the Plane card named in a PR title, e.g. "[GRAFO-3] signer part 2".
+# Rules: .github/scripts/plane_sync.py. To use it in another repository, copy both files and set
+#   variables PLANE_URL, PLANE_WORKSPACE, PLANE_PROJECT (the card prefix) and secret PLANE_API_KEY.
+# Use the key of a Plane user who is a member of that one project only.
+# Until all four are set, the job prints a notice and does nothing.
+name: Plane sync
+
+# pull_request_target runs this file and the script as they are on main, so a PR cannot change
+# the rules applied to it. Never check out or run the PR's own code in this workflow.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, reopened, ready_for_review, converted_to_draft, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.pull_request.state == 'open')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 .github/scripts/plane_sync.py
+        env:
+          PLANE_URL: ${{ vars.PLANE_URL }}
+          PLANE_WORKSPACE: ${{ vars.PLANE_WORKSPACE }}
+          PLANE_PROJECT: ${{ vars.PLANE_PROJECT }}
+          PLANE_API_KEY: ${{ secrets.PLANE_API_KEY }}
