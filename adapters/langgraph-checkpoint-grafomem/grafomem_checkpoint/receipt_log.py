@@ -10,8 +10,11 @@ deleted from one where delete_thread was never called?"*
 
 A durable, append-only log answers exactly that: every erasure appends one entry, each
 entry is chained to the previous one by hash, and a missing thread is simply an absence of
-an entry. The chain makes reordering or silent removal of an entry detectable; the receipt
-signature inside each entry makes forging one detectable. The trust model is the operator's
+an entry. The receipt signature inside each entry makes forging or editing one detectable. The
+chain links the entries, but its hashes are not signed: someone who can rewrite the file can remove
+or move an entry and recompute them. That shows if the receipts sign their place in the log, as
+those of a GRAFOMEM ledger signer do (ADR-0023), or if the verifier kept an earlier head
+(`verify_log(..., head=)`). Receipts signed in this process do not sign their place. The trust model is the operator's
 (the log lives with the operator, like the signing key) — this is an append-only *audit*
 record, not a third-party-held ledger.
 """
@@ -155,16 +158,32 @@ class FileReceiptLog:
             return self._read_raw()
 
 
-def verify_log(entries: Iterable[dict], trusted_keys: dict) -> tuple[bool, list[str]]:
+def _position_problem(receipt_dict: dict, seq: int, prev_entry_hash: str) -> str | None:
+    """Same rule as aml.cloud.signer.position_problem (ADR-0023); a test compares the two."""
+    pairs = dict(p.split("=", 1) for p in (receipt_dict.get("basis") or "").split(";") if "=" in p)
+    if "log_seq" not in pairs and "log_prev" not in pairs:
+        return None
+    if pairs.get("log_seq") != str(seq) or pairs.get("log_prev") != prev_entry_hash:
+        return "not at the place it was signed for (entries removed, added or moved)"
+    return None
+
+
+def verify_log(entries: Iterable[dict], trusted_keys: dict, *,
+               head: tuple[int, str] | None = None) -> tuple[bool, list[str]]:
     """Verify an append-only receipt log end to end.
 
     Checks, for every entry: (1) the hash chain (prev_entry_hash links to the previous
     entry's entry_hash, genesis for the first), (2) each entry_hash is the real hash of its
     contents (so a mutated receipt is caught), and (3) the receipt's Ed25519 signature
-    verifies against the trusted public key for its key_id.
+    verifies against the trusted public key for its key_id, and (4) a receipt that signs its place
+    in the log (ADR-0023) is in that place.
+
+    `head` is a (seq, entry_hash) kept from an earlier look at the log. Without it, removed
+    trailing entries never show, and removed or moved ones show only if the receipts sign their place.
 
     Returns (ok, problems). ok is True only if problems is empty.
     """
+    entries = list(entries)
     problems: list[str] = []
     prev = GENESIS_HASH
     for i, entry in enumerate(entries):
@@ -185,5 +204,12 @@ def verify_log(entries: Iterable[dict], trusted_keys: dict) -> tuple[bool, list[
                     problems.append(f"entry {i}: receipt signature does not verify")
             except Exception as e:  # malformed receipt
                 problems.append(f"entry {i}: receipt could not be verified ({e})")
+        place = _position_problem(rd, i, prev)
+        if place:
+            problems.append(f"entry {i}: {place}")
         prev = entry.get("entry_hash", prev)
+    if head is not None:
+        seq, h = head
+        if not 0 <= seq < len(entries) or entries[seq].get("entry_hash") != h:
+            problems.append(f"the entry kept as head (seq {seq}) is missing or different")
     return (len(problems) == 0, problems)

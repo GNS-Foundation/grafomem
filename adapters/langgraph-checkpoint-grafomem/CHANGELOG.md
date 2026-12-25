@@ -2,6 +2,15 @@
 
 All notable changes to `langgraph-checkpoint-grafomem` are documented here.
 
+## [Unreleased]
+
+### Fixed
+- **Removed or moved log entries (ADR-0023).** The README and the 1.1.0 notes said that dropping or
+  reordering an entry is detectable. The chain hashes are not signed, so someone who can rewrite the
+  log could recompute them and `verify_log` passed. It now checks the signed place of receipts that
+  carry one (from a ledger signer with ADR-0023), and takes an optional `head=(seq, entry_hash)` kept
+  from an earlier look. Logs of receipts signed in your own process need `head`.
+
 ## [1.4.0] — 2026-12-23
 
 Requires `grafomem` ≥ 0.7.0 (receipt v2). ADR-0021, from forum #4137 post 16.

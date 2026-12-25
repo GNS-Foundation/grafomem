@@ -41,10 +41,17 @@ public key can verify it, no database access required.
 
 ## The append-only erasure log
 
-Every erasure is appended to a hash-chained `ReceiptLog`. Each entry links to the previous one by
-hash, so reordering or silently dropping an entry is detectable, and the signature inside each
-entry catches forgery. A thread that was never deleted simply has no entry — so **an auditor can
-distinguish a real deletion from a `delete_thread` that was never called.**
+Every erasure is appended to a hash-chained `ReceiptLog`. The signature inside each entry catches
+forgery and edits. A thread that was never deleted simply has no entry — so **an auditor can
+distinguish a real deletion from a `delete_thread` that was never called**, as long as no entry was
+removed:
+
+- The chain hashes are not signed. Someone who can rewrite the file can remove or move an entry and
+  recompute them.
+- Receipts from a GRAFOMEM ledger signer that signs positions (ADR-0023) show this, except when the
+  last entries were removed. Receipts signed inside your own process don't.
+- To cover both cases, keep the newest entry's `seq` and `entry_hash` somewhere the log's operator
+  can't change, and pass them later as `verify_log(entries, keys, head=(seq, entry_hash))`.
 
 ```python
 from grafomem_checkpoint import FileReceiptLog, verify_log

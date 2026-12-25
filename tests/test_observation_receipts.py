@@ -50,6 +50,7 @@ def test_receipt_says_who_observed_what_and_at_which_level(tmp_path):
     assert rd["scope"] == OBS["subject"] and rd["after"] == "REVOKED"
     assert rd["before"] == evidence_digest(EVIDENCE)
     assert rd["basis"] == ("after=caller;before=caller;key=none;kind=observation;level=data-plane;"
+                           f"log_prev={'0' * 64};log_seq=0;"
                            "observed_at=2026-12-15T10:00:00.123+00:00;observer=gateway-worker;scope=caller")
     key.public_key().verify(bytes.fromhex(rd["signature"]),
                             receipt_payload(rd["before"], rd["after"], rd["scope"], rd["key_id"],

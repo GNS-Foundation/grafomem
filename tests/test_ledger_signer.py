@@ -93,7 +93,8 @@ def test_claim_receipts_v1_for_old_clients_v2_says_caller(svc):
     key.public_key().verify(bytes.fromhex(rd["signature"]),
                             receipt_payload(rd["before"], rd["after"], rd["scope"], rd["key_id"],
                                             rd["timestamp"], rd["basis"]))
-    assert rd["basis"] == "after=caller;before=caller;key=caller;scope=caller"
+    prev = old["entry"]["entry_hash"]                         # and its own place in the log (ADR-0023)
+    assert rd["basis"] == f"after=caller;before=caller;key=caller;log_prev={prev};log_seq=1;scope=caller"
     assert s.verify() == (True, [])                           # mixed v1/v2 log verifies
 
 
