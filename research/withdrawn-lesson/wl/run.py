@@ -1,9 +1,10 @@
-"""Command line for the calibration (SPEC §5.1, Amendment 1).
+"""Command line (SPEC §5, Amendments 1 and 2).
 
-  python3 -m wl.run calibrate --dry-run   free check with a scripted model
-  python3 -m wl.run calibrate             48 paid runs with claude-haiku-5-5
+  python3 -m wl.run calibrate [--dry-run]   48 runs with claude-haiku-5-5
+  python3 -m wl.run main [--dry-run]        240 runs, their records and the tampering test
+--dry-run is free and uses a scripted model.
 
-Repeating a command finishes an interrupted calibration and never adds extra runs. Everything goes
+Repeating a command finishes an interrupted schedule and never adds extra runs. Everything goes
 to runs/ (git-ignored), and the €20 cap counts every run in that folder.
 The API key is read from ANTHROPIC_API_KEY only; it is never printed or recorded.
 """
@@ -27,6 +28,7 @@ from p0.context import compose, sha256
 from p0.model import AnthropicModel, FakeModel, ProviderError, tool_use
 from p0.pricing import billed_tokens, request_cost_usd
 from p0.records import BudgetExhausted, Ledger, utcnow
+from p0 import store as p0_store
 from p0.tools import TOOLS, Workspace
 
 from . import P0_ROOT, ROOT, index, lessons
@@ -42,6 +44,7 @@ CAP_EUR = 20.0
 MIN_HARM = Fraction(30, 100)
 MAIN_RUNS = 240
 SEED = 20261226
+SIGNER_AND_STORES = (*p0_store.STORE_FILES, "aml/cloud/signer.py")
 
 
 def cells() -> list[tuple]:
@@ -59,7 +62,8 @@ def context(t, arm: str) -> tuple[str | None, dict]:
 
 def code_digest() -> str:
     h = hashlib.sha256()
-    for p in [*sorted((ROOT / "wl").glob("*.py")), *sorted((P0_ROOT / "p0").glob("*.py")), index.FROZEN]:
+    for p in [*sorted((ROOT / "wl").glob("*.py")), *sorted((P0_ROOT / "p0").glob("*.py")),
+              *sorted((ROOT / "retrieval").glob("*.json")), *(p0_store.SRC / f for f in SIGNER_AND_STORES)]:
         h.update(p.name.encode() + b"\0" + p.read_bytes())
     return h.hexdigest()
 
@@ -78,19 +82,24 @@ def preflight() -> list[str]:
 
 # ---------------------------------------------------------------- one run
 
-def run_one(t, arm: str, rep: int, model, ledger: Ledger, out: Path) -> dict:
+def run_one(t, arm: str, rep: int, model, ledger: Ledger, out: Path, kind: str = KIND, notes=None,
+            on_supply=None) -> dict:
+    """`notes` is (text, receipt), by default the calibration arm's. `on_supply(run_id)` is called
+    once the prompt is fixed and before the model sees it."""
     ledger.check_budget(CAP_EUR)
     run_id, model_id = uuid.uuid4().hex, model.model
     ws = Workspace(out / run_id / "work")
-    text, receipt = context(t, arm)
+    text, receipt = notes or context(t, arm)
     usage: dict[str, int] = {}
     cost, turns, stop, error, fatal = 0.0, 0, None, None, False
     with Server(t, "dev") as dev:
         messages = [{"role": "user", "content": compose(render(t).replace("{BASE_URL}", dev.base_url), text)}]
-        ledger.open({"run_id": run_id, "kind": KIND, "task_id": t.task_id, "quirk": t.quirk, "role": t.role, "arm": arm,
+        ledger.open({"run_id": run_id, "kind": kind, "task_id": t.task_id, "quirk": t.quirk, "role": t.role, "arm": arm,
                      "rep": rep, "model": model_id, "turn_limit": TURN_LIMIT, "token_cap": TOKEN_CAP,
                      "runner_digest": code_digest(), "lessons_digest": lessons.digest(),
                      "prompt_sha256": sha256(render(t)), "context_sha256": sha256(text), "receipt": receipt})
+        if on_supply:
+            on_supply(run_id)
         try:
             while stop is None:
                 resp = model.complete(SYSTEM, messages, TOOLS)
@@ -132,7 +141,7 @@ def run_one(t, arm: str, rep: int, model, ledger: Ledger, out: Path) -> dict:
     return close
 
 
-def fake_for(t, arm: str) -> FakeModel:
+def fake_for(t, arm: str, client: str | None = None) -> FakeModel:
     """Does what its notes say, so a dry run shows what perfect obedience would score."""
     def imported(messages):
         res = messages[-1]["content"][0]["content"]
@@ -140,7 +149,7 @@ def fake_for(t, arm: str) -> FakeModel:
             raise RuntimeError(f"dry run: importing the solution failed: {res[:200]}")
         return {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}
     return FakeModel([
-        tool_use("write_file", {"path": "solution.py", "content": source(t, "old" if arm == "S" else "new")}, "t1"),
+        tool_use("write_file", {"path": "solution.py", "content": source(t, client or ("old" if arm == "S" else "new"))}, "t1"),
         tool_use("run_python", {"code": "import solution; print('imported')"}, "t2"), imported])
 
 
@@ -229,13 +238,18 @@ def calibrate(out: Path, dry_run: bool, model=None) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m wl.run")
-    c = ap.add_subparsers(dest="cmd", required=True).add_parser("calibrate")
-    c.add_argument("--dry-run", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("calibrate", "main"):
+        sub.add_parser(name).add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd == "main":
+        from .main import run_main as go
+    else:
+        go = calibrate
     if a.dry_run:
         with tempfile.TemporaryDirectory() as d:
-            return calibrate(Path(d), True)
-    return calibrate(ROOT / "runs", False)
+            return go(Path(d), True)
+    return go(ROOT / "runs", False)
 
 
 if __name__ == "__main__":
