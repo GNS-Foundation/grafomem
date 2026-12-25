@@ -60,7 +60,7 @@ One model, hand-written lessons, two deciding quirks, development data, and scop
 
 ## What this means for P1
 
-SPEC §7 allows P1 only if K2 passes and either A3 beats A1, or Q3 and Q4 are clean and merit a sealed confirmatory test. A3 does not beat A1. Q3 and Q4 are clean, but mostly by construction. Whether they merit P1 is the maintainer's decision.
+SPEC §7 allows P1 only if K2 passes and either A3 beats A1, or Q3 and Q4 are clean and merit a sealed confirmatory test. A3 does not beat A1. Q3 and Q4 are clean, but mostly by construction. **Decision (maintainer, 2026-12-25): P0 is closed and P1 will not be run.**
 
 ## Data
 
