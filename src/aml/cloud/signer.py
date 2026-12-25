@@ -1,8 +1,9 @@
 """
 Ledger signer — the erasure signer is not the erasure caller (ADR-0020, C4).
 
-A chained, signed receipt log proves that entries were not altered or removed after they
-were written. It cannot prove that the process which wrote them told the truth: when the
+A signed receipt log shows whether an entry was altered after it was written, and, when the
+receipts sign their own place in the log (ADR-0023), whether one was removed or moved. It cannot
+prove that the process which wrote them told the truth: when the
 same process holds the signing key, the log's write handle, and the delete call, a buggy or
 compromised caller can sign a receipt that verifies, because the signer is legitimate.
 
@@ -37,7 +38,10 @@ GET  /v1/sign/verify    → {ok, problems, entries}
 
 The entry's `receipt` dict and chain hashing are byte-identical to the LangGraph adapter's
 `receipt_log.py` (`_entry_hash = sha256(prev_entry_hash + canonical(receipt))`), so the
-adapter's `verify_log(entries, trusted_keys)` verifies this log unchanged. Entry-level
+adapter's `verify_log(entries, trusted_keys)` verifies this log unchanged. The chain hashes alone
+are not signed, so anyone can recompute them after removing an entry. Every v2 receipt therefore
+also signs `log_seq` and `log_prev` in its basis (ADR-0023). Removing the LAST entries leaves a
+valid shorter log: only a head kept elsewhere (`verify_entries(..., head=)`) shows that. Entry-level
 annotations (`signer`, `caller`, `caller_erased_at`, `recorded_at`) are NOT inside the
 chain hash — they are operator context, stated as such; the receipt's signed payload and
 the chain are what an auditor checks.
@@ -132,7 +136,13 @@ class ChainedJsonlLog:
         return out
 
     def append(self, receipt_dict: dict, annotations: dict | None = None) -> dict:
+        return self.append_built(lambda seq, prev: receipt_dict, annotations)
+
+    def append_built(self, build, annotations: dict | None = None) -> dict:
+        """Append `build(seq, prev_entry_hash)`. The receipt is made while the log is locked, so it
+        can sign the place it is about to take (ADR-0023)."""
         with self._lock:
+            receipt_dict = build(self._count, self._last_hash)
             entry = {
                 "seq": self._count,
                 "prev_entry_hash": self._last_hash,
@@ -157,8 +167,31 @@ class ChainedJsonlLog:
             return self._read_raw()
 
 
-def verify_entries(entries: list[dict], public_key) -> tuple[bool, list[str]]:
-    """Chain + per-entry hash + signature, with one trusted key (the signer's own)."""
+def position_problem(receipt_dict: dict, seq: int, prev_entry_hash: str) -> str | None:
+    """A receipt that signs its place in the log (ADR-0023) must be found in that place. Receipts
+    from before ADR-0023, and v1 receipts, sign none and are not judged here."""
+    pairs = dict(p.split("=", 1) for p in (receipt_dict.get("basis") or "").split(";") if "=" in p)
+    if "log_seq" not in pairs and "log_prev" not in pairs:
+        return None
+    if pairs.get("log_seq") != str(seq) or pairs.get("log_prev") != prev_entry_hash:
+        return "not at the place it was signed for (entries removed, added or moved)"
+    return None
+
+
+def head_problem(entries: list[dict], head: tuple[int, str] | None) -> str | None:
+    """`head` is a (seq, entry_hash) that the verifier kept from an earlier look at the log."""
+    if head is None:
+        return None
+    seq, h = head
+    if not 0 <= seq < len(entries) or entries[seq].get("entry_hash") != h:
+        return f"the entry kept as head (seq {seq}) is missing or different"
+    return None
+
+
+def verify_entries(entries: list[dict], public_key, *, head: tuple[int, str] | None = None) -> tuple[bool, list[str]]:
+    """Chain + per-entry hash + signature + signed place, with one trusted key (the signer's own).
+
+    Removed trailing entries show only against `head`, a (seq, entry_hash) kept elsewhere."""
     from cryptography.exceptions import InvalidSignature
     problems: list[str] = []
     prev = GENESIS_HASH
@@ -174,7 +207,13 @@ def verify_entries(entries: list[dict], public_key) -> tuple[bool, list[str]]:
                                               rd.get("basis")))
         except (InvalidSignature, KeyError, ValueError) as ex:
             problems.append(f"entry {i}: receipt signature does not verify ({type(ex).__name__})")
+        place = position_problem(rd, i, prev)
+        if place:
+            problems.append(f"entry {i}: {place}")
         prev = e.get("entry_hash", prev)
+    gone = head_problem(entries, head)
+    if gone:
+        problems.append(gone)
     return (not problems, problems)
 
 
@@ -264,10 +303,11 @@ class LedgerSigner:
                 "store_kind": getattr(self.store, "kind", None),
                 "key_authority": self.keys is not None,
                 "observations": self.observations,
-                "receipt_versions": [1, 2]}
+                "receipt_versions": [1, 2],
+                "signs_position": True}
 
     # -- signing ---------------------------------------------------------------
-    def _sign_and_append(self, before: str, after: str, scope: str, basis: str | None,
+    def _sign_and_append(self, before: str, after: str, scope: str, basis: dict | None,
                          annotations: dict) -> dict:
         for name, val in (("before", before), ("after", after), ("scope", scope)):
             if not isinstance(val, str) or not val:
@@ -275,14 +315,18 @@ class LedgerSigner:
             if basis is not None and "|" in val:
                 raise ValueError(f"{name} must not contain '|'")
         timestamp = datetime.now(timezone.utc).isoformat()
-        sig = self._priv.sign(receipt_payload(before, after, scope, self.key_id, timestamp, basis))
-        rd = {"before": before, "after": after, "scope": scope, "key_id": self.key_id,
-              "timestamp": timestamp, "signature": sig.hex()}
-        if basis is not None:
-            rd["basis"] = basis          # inside the signature AND the chain hash
-        entry = self._log.append(rd, {"signer": "grafomem-ledger-signer", "recorded_at": timestamp,
-                                      **annotations})
-        return {"receipt": rd, "entry": entry, "public_key": self.public_key_hex()}
+
+        def build(seq: int, prev: str) -> dict:
+            text = None if basis is None else format_basis({**basis, "log_seq": str(seq), "log_prev": prev})
+            sig = self._priv.sign(receipt_payload(before, after, scope, self.key_id, timestamp, text))
+            rd = {"before": before, "after": after, "scope": scope, "key_id": self.key_id,
+                  "timestamp": timestamp, "signature": sig.hex()}
+            if text is not None:
+                rd["basis"] = text       # inside the signature AND the chain hash
+            return rd
+        entry = self._log.append_built(build, {"signer": "grafomem-ledger-signer", "recorded_at": timestamp,
+                                               **annotations})
+        return {"receipt": entry["receipt"], "entry": entry, "public_key": self.public_key_hex()}
 
     def sign_receipt(self, *, before: str, after: str, scope: str,
                      caller: str | None = None, caller_erased_at: str | None = None,
@@ -296,8 +340,7 @@ class LedgerSigner:
             raise ValueError("version must be 1 or 2")
         basis = None
         if version == 2:
-            basis = format_basis({"before": "caller", "scope": "caller", "after": "caller",
-                                  "key": _key_claim_basis(after)})
+            basis = {"before": "caller", "scope": "caller", "after": "caller", "key": _key_claim_basis(after)}
         return self._sign_and_append(before, after, scope, basis, {
             "caller": caller,
             "caller_erased_at": caller_erased_at,
@@ -332,7 +375,7 @@ class LedgerSigner:
                  "kind": "observation", "level": level, "observer": observer}
         if observed_at is not None:
             basis["observed_at"] = observed_at
-        return self._sign_and_append(evidence_digest(evidence), state, subject, format_basis(basis), {
+        return self._sign_and_append(evidence_digest(evidence), state, subject, basis, {
             "caller": caller,
             "ref": ref,
         })
@@ -404,8 +447,8 @@ class LedgerSigner:
                 elif rec is not None:
                     key_note = "key record already destroyed; claim does not name it"
 
-            basis = format_basis({"before": "signer", "scope": "signer", "after": "signer",
-                                  "key": key_basis, "before_at": ticket["begun_at"]})
+            basis = {"before": "signer", "scope": "signer", "after": "signer",
+                     "key": key_basis, "before_at": ticket["begun_at"]}
             out = self._sign_and_append(ticket["before"], after, thread_id, basis, {
                 "caller": caller or ticket.get("caller"),
                 "caller_erased_at": caller_erased_at,

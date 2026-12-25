@@ -160,7 +160,7 @@ BASIS_VALUES = ("signer", "caller", "none")
 def format_basis(basis: dict) -> str:
     """Canonical text form of a receipt's basis, as it is signed: sorted `k=v` pairs joined by
     `;`. Required keys: before, scope, after, key. Optional `before_at` (ISO time the signer
-    read the `before` state)."""
+    read the `before` state), and `log_seq` / `log_prev` (the receipt's place in its log, ADR-0023)."""
     missing = [k for k in BASIS_KEYS if k not in basis]
     if missing:
         raise ValueError(f"basis is missing {missing}")
@@ -209,8 +209,9 @@ class Receipt:
                 f"{self.timestamp}|{self.basis}").encode('utf-8')
 
     def attests(self) -> dict:
-        """Which claims the signer observed itself vs. took from the caller."""
-        return parse_basis(self.basis)
+        """Which claims the signer observed itself vs. took from the caller. The receipt's signed
+        place in a log (`log_seq`, `log_prev`; ADR-0023) is not such a claim and is left out."""
+        return {k: v for k, v in parse_basis(self.basis).items() if k not in ("log_seq", "log_prev")}
 
     def verify(self, public_key) -> bool:
         import cryptography.exceptions

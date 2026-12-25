@@ -6,6 +6,15 @@ released separately and has its own changelog under `adapters/`.
 
 Decision records referenced below live in `docs/decisions/`.
 
+## [Unreleased]
+
+### Fixed
+- **The ledger signer signs each receipt's place in the log (ADR-0023).** The hash chain itself is not
+  signed, so an entry could be removed or moved and the hashes recomputed without the key, and
+  `verify_entries` passed. Every v2 receipt now signs `log_seq` and `log_prev` in its basis, and
+  `verify_entries` checks them. `verify_entries(..., head=(seq, entry_hash))` also shows removed
+  trailing entries. v1 receipts and older logs verify as before, without this protection.
+
 ## [0.7.0] — 2026-12-23
 
 Store-verified erasure receipts (ADR-0021). Companion: `langgraph-checkpoint-grafomem` 1.4.0.
