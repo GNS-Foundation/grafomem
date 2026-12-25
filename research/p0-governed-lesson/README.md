@@ -1,5 +1,7 @@
 # P0 — governed-lesson pilot
 
+**Results:** see `RESULTS.md`. K2 does not apply and K3 applies: the lesson helps a lot, and no more than static retrieval of the same text.
+
 `SPEC.md` is the preregistered spec (merged in #222). It changes only through its §11 Amendments.
 
 **Amendment 1 (2026-12-03):** prompts describe only the normal case (corpus 0.2.0); runner and task fixes; A0 estimate before calibration. See SPEC §11.
