@@ -1,0 +1,31 @@
+name: Withdrawn lesson
+
+# Offline tests for research/withdrawn-lesson. No services, no API keys.
+
+on:
+  push:
+    branches: [main]
+    paths: ["research/withdrawn-lesson/**", "research/p0-governed-lesson/p0/**", ".github/workflows/withdrawn-lesson.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["research/withdrawn-lesson/**", "research/p0-governed-lesson/p0/**", ".github/workflows/withdrawn-lesson.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install pytest
+      - name: Old lessons break a client, corrections do not, gate, resume, dry run
+        working-directory: research/withdrawn-lesson
+        run: python -m pytest tests -q
