@@ -10,6 +10,8 @@ An API had an unusual convention, and a lesson described it correctly. The API t
 
 P0 showed that such harm is real: a lesson saying "milliseconds" took `retry_ms` tasks on an API that uses seconds from 6/6 to 0/6.
 
+**What the GRAFOMEM paper already shows.** On changed facts (W2), a superseding store finds the current version more often than a plain vector store at a tight budget: 0.867 against 0.281. On deleted facts (W6), a correct store returns none and a soft delete leaks them all. Those results are not repeated here. The paper scores what the store returns, with no model in the loop, and says so as a limitation (§7). It does not measure whether an outdated text changes what an agent does, does not compare against a vector store whose operator deletes the old version, and does not test whether an outsider can verify a withdrawal from records. Those three gaps are the reason for this study.
+
 ## 2. Questions
 
 | # | Question |
