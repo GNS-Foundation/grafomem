@@ -102,7 +102,7 @@ def retrieved(spec: TaskSpec, path: Path | None = None) -> tuple[str, dict]:
 
 
 def onnx_embedder(folder: Path):
-    """BGE-small as its model card defines it: CLS token, L2-normalised."""
+    """BGE-small as its model card defines it: first-position pooling, then L2-normalised."""
     import numpy as np
     import onnxruntime
     from tokenizers import Tokenizer
