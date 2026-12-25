@@ -64,7 +64,10 @@ SPEC §7 allows P1 only if K2 passes and either A3 beats A1, or Q3 and Q4 are cl
 
 ## Data
 
-Ledgers: `results/ledgers/`. The transcripts are not in this repository yet. For the main and Q4 runs, the SHA-256 over the per-file SHA-256 digests, ordered by run id, is:
+- `results/ledgers/`: the unedited ledgers, one file per schedule.
+- `results/transcripts/`: the full model sessions, one line per run, for the same schedules.
+- `results/recompute.py`: recomputes the tables above and compares the prompts.
 
-- main: `13724fcab6df4c7e9e2afefb96a4f176ddecb6eeec4d259c004c1f620b2441e9`
-- q4: `89f2b02511b48b24975dfa9068e8c212f8c95f01c746488cb5998fa10956764d`
+**One edit to the transcripts:** the maintainer's home folder path is replaced by `/Users/USER` (115 places). Each line gives the number of replacements and the SHA-256 of the original file. Nothing else in the sessions was changed.
+
+The folder also holds the unscored formation and A0-estimate runs, and the first attempt that failed with HTTP 401. That folder has 6 dry runs with transcripts and 6 rejected calls, which never produced a session. Two later dry runs with the fake model (`a0-estimate-dry` and `calibrate-sonnet-dry`) are left out, because no real model took part.
