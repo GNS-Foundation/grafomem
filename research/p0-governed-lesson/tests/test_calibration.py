@@ -8,6 +8,7 @@ from collections import Counter
 import pytest
 
 from p0 import calibrate, lessons
+from p0.cells import key, scored_runs
 from p0.context import NOTES_HEADING, provider
 from p0.model import FakeModel, ProviderError
 from p0.records import Ledger, runner_digest
@@ -62,14 +63,14 @@ def test_unsigned_lesson_is_refused(tmp_path, missing):
 
 # ---------------------------------------------------------------- arms
 
-@pytest.mark.parametrize("arm", ["oracle", "A2"])
+@pytest.mark.parametrize("arm", ["oracle", "A2", "A3"])
 def test_lesson_and_sham_only_inside_scope(arm):
     supplied = 0
     for t in TASKS.values():
         text, receipt = provider(arm).context(t)
         x = LESSONS.get(t.quirk)
         if x is not None and t.in_scope:
-            assert text == (x.statement if arm == "oracle" else x.sham)
+            assert text == (x.sham if arm == "A2" else x.statement)
             assert receipt["lesson_id"] == x.lesson_id
             supplied += 1
         else:
@@ -96,7 +97,7 @@ def scored(**passes):
         k = (t.quirk, arm)
         ok = seen[k] < passes[t.quirk][calibrate.ARMS.index(arm)]
         seen[k] += 1
-        out[calibrate.key(t.task_id, arm, rep)] = {
+        out[key(t.task_id, arm, rep)] = {
             "open": {"quirk": t.quirk, "arm": arm},
             "close": {"passed": ok, "cost_usd": 0.01, "usage": {"input_tokens": 100, "output_tokens": 10}}}
     return out
@@ -104,7 +105,7 @@ def scored(**passes):
 
 def test_design_is_60_cells():
     c = calibrate.cells()
-    assert len(c) == 60 and len({calibrate.key(t.task_id, a, r) for t, a, r in c}) == 60
+    assert len(c) == 60 and len({key(t.task_id, a, r) for t, a, r in c}) == 60
     assert Counter((t.quirk, a) for t, a, _ in c) == {(q, a): 15 for q in ("cursor", "idempotency") for a in ("A0", "oracle")}
     assert all(t.role == "heldout" for t, _, _ in c)
 
@@ -177,9 +178,9 @@ def test_calibrate_resumes_and_never_adds_reps(tmp_path, capsys):
 def test_estimate_runs_never_count_as_calibration(tmp_path):
     led = Ledger(tmp_path / "ledger.jsonl")
     _closed(led, "cursor-01-heldout", "A0", 1, kind="a0-estimate")
-    assert calibrate.scored_runs(led, "fake", runner_digest(), lessons.digest()) == {}
+    assert scored_runs(led, "calibrate", "fake") == {}
     _closed(led, "cursor-01-heldout", "A0", 1)
-    assert len(calibrate.scored_runs(led, "fake", runner_digest(), lessons.digest())) == 1
+    assert len(scored_runs(led, "calibrate", "fake")) == 1
 
 
 @pytest.mark.parametrize("field", ["runner_digest", "lessons_digest"])
@@ -188,6 +189,14 @@ def test_refuses_to_mix_versions(tmp_path, field):
     _closed(led, "cursor-01-heldout", "A0", 1, **{field: "other"})
     assert main(["calibrate", "--out", str(tmp_path), "--dry-run"]) == 5
     assert len(led.runs()) == 1
+
+
+def test_a_finished_calibration_is_still_reported_by_later_code(tmp_path, capsys):
+    led = Ledger(tmp_path / "ledger.jsonl")
+    for t, a, r in calibrate.cells():
+        _closed(led, t.task_id, a, r, runner_digest="older")
+    assert main(["calibrate", "--out", str(tmp_path), "--dry-run"]) == 0
+    assert len(led.runs()) == 60 and "GATE: FAIL" in capsys.readouterr().out
 
 
 def test_infra_failures_leave_the_calibration_incomplete(tmp_path, capsys):

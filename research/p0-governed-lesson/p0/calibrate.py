@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
+from .cells import key
 from .pricing import CHECKPOINT_EUR, USD_TO_EUR
 from .spec import TaskSpec, generate
 
@@ -25,30 +26,6 @@ REMAINING_RUNS = 450 + 72  # SPEC §6: main + Q4
 def cells() -> list[tuple[TaskSpec, str, int]]:
     return [(t, arm, rep) for t in generate() if t.role == "heldout" and t.quirk in QUIRKS
             for arm in ARMS for rep in range(1, REPS + 1)]
-
-
-def key(task_id: str, arm: str, rep: int) -> tuple[str, str, int]:
-    return task_id, arm, rep
-
-
-class MixedCalibration(RuntimeError):
-    pass
-
-
-def scored_runs(ledger, model_id: str, runner_digest: str, lessons_digest: str) -> dict[tuple, dict]:
-    """The first scored run of each calibration cell for this model. Other kinds of run (such as
-    the A0 estimate) never count, nor do infra failures or runs without a close record."""
-    out: dict[tuple, dict] = {}
-    for r in ledger.runs():
-        o, c = r["open"], r["close"]
-        if o.get("kind") != KIND or o["model"] != model_id:
-            continue
-        if (o["runner_digest"], o["lessons_digest"]) != (runner_digest, lessons_digest):
-            raise MixedCalibration("this folder holds calibration runs made with different code or lessons; "
-                                   "one calibration must come from one version")
-        if c is not None and c["passed"] is not None:
-            out.setdefault(key(o["task_id"], o["arm"], o["rep"]), r)
-    return out
 
 
 @dataclass(frozen=True)

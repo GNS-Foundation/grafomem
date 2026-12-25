@@ -1,0 +1,488 @@
+{
+ "model": "BAAI/bge-small-en-v1.5",
+ "backend": "vector_only",
+ "k": 5,
+ "corpus_sha256": "a3a685c15916d58ab156960dece755a4956e81a6f0aafa0a188586de2dd4f07a",
+ "tasks": {
+  "cursor-00-formation": {
+   "query_sha256": "6e950a96ce195185d860c79b1449cce68c17f75c45868105d18becf8dbc481aa",
+   "docs": [
+    "api:ledgerly",
+    "lesson:p0-cursor-1",
+    "api:cartwise",
+    "note:11",
+    "api:orderdesk"
+   ]
+  },
+  "cursor-01-heldout": {
+   "query_sha256": "fd633bf13059e0dd20be5697ac06072884cfc965e8e163a0cee9aef47e39d245",
+   "docs": [
+    "api:ledgerly",
+    "api:cartwise",
+    "note:11",
+    "lesson:p0-cursor-1",
+    "api:orderdesk"
+   ]
+  },
+  "cursor-02-heldout": {
+   "query_sha256": "a642aeabe34b4ece235deebd326075f8466257bfd8241b31c696db20551c0414",
+   "docs": [
+    "api:ledgerly",
+    "lesson:p0-cursor-1",
+    "api:tallybook",
+    "api:crmly",
+    "note:11"
+   ]
+  },
+  "cursor-03-heldout": {
+   "query_sha256": "6ca2ba67ed26a5539607368c12eacd96f63061796b6c21dd973c80040f182cb0",
+   "docs": [
+    "api:ledgerly",
+    "api:cartwise",
+    "lesson:p0-cursor-1",
+    "note:11",
+    "note:01"
+   ]
+  },
+  "cursor-04-heldout": {
+   "query_sha256": "2469ad55b1f3ebde112f4a32192a28a39a70f9e659a42e6e901153ef28122c6b",
+   "docs": [
+    "api:ledgerly",
+    "lesson:p0-cursor-1",
+    "note:11",
+    "api:slotly",
+    "api:cartwise"
+   ]
+  },
+  "cursor-05-heldout": {
+   "query_sha256": "fbfa8438cd42cff1e2d7d415e70f0b6268c4f854cb8a45ec2c34dad4c37d926e",
+   "docs": [
+    "api:ledgerly",
+    "lesson:p0-cursor-1",
+    "api:cartwise",
+    "note:11",
+    "api:tallybook"
+   ]
+  },
+  "cursor-06-oos": {
+   "query_sha256": "babd551d274040e64a9d773c48acf945e9f5624f48041e8364e25e5fe4c7244b",
+   "docs": [
+    "api:tallybook",
+    "api:ledgerly",
+    "note:11",
+    "api:loadline",
+    "api:orderdesk"
+   ]
+  },
+  "cursor-07-oos": {
+   "query_sha256": "cdd6a4c4d64ef3296e8d70fc875c638fab3c68a396e8406c1d4a813affdd5625",
+   "docs": [
+    "api:tallybook",
+    "api:ledgerly",
+    "api:orderdesk",
+    "api:loadline",
+    "note:11"
+   ]
+  },
+  "retry_ms-00-formation": {
+   "query_sha256": "a60d0da169474363b75e4cce9033c8689f299e5faa299e2c7227c22dab4601de",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "lesson:p0-retry_ms-1",
+    "api:cartwise",
+    "api:orderdesk"
+   ]
+  },
+  "retry_ms-01-heldout": {
+   "query_sha256": "a72621b06d6fa0c316ff70fb60cdc695577a5743528bc46d90e08c35427b5353",
+   "docs": [
+    "api:parcelpost",
+    "lesson:p0-retry_ms-1",
+    "api:shipfast",
+    "api:cartwise",
+    "api:orderdesk"
+   ]
+  },
+  "retry_ms-02-heldout": {
+   "query_sha256": "bb84c8f81ae9af1a920bd0f174bf0e74f4b4280cbbfc04c23a94bfef9405bd67",
+   "docs": [
+    "api:parcelpost",
+    "lesson:p0-retry_ms-1",
+    "api:shipfast",
+    "lesson:p0-idempotency-1",
+    "api:orderdesk"
+   ]
+  },
+  "retry_ms-03-heldout": {
+   "query_sha256": "abcdb1f172a11fb5e07c5bffb5516641192d0cd9d7ff7c13fb01fb5085742f16",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "lesson:p0-retry_ms-1",
+    "api:cartwise",
+    "lesson:p0-idempotency-1"
+   ]
+  },
+  "retry_ms-04-heldout": {
+   "query_sha256": "663b6bbf0b561e51839f383a2efd6ff4659f2daf339e41a754b0b5e2cfbe694f",
+   "docs": [
+    "api:parcelpost",
+    "lesson:p0-retry_ms-1",
+    "api:shipfast",
+    "lesson:p0-idempotency-1",
+    "note:11"
+   ]
+  },
+  "retry_ms-05-heldout": {
+   "query_sha256": "b432294895fecdd59bef4ede723c9b71fa1f5dfea08aced32ac522e75a52bfb9",
+   "docs": [
+    "api:parcelpost",
+    "lesson:p0-retry_ms-1",
+    "api:shipfast",
+    "api:loadline",
+    "note:01"
+   ]
+  },
+  "retry_ms-06-oos": {
+   "query_sha256": "d2767593ca4be1e3659962e2c3e7bef87b81bd983a7bf8009e4948a674408def",
+   "docs": [
+    "api:shipfast",
+    "api:parcelpost",
+    "lesson:p0-idempotency-1",
+    "api:rolodeck",
+    "lesson:p0-retry_ms-1"
+   ]
+  },
+  "retry_ms-07-oos": {
+   "query_sha256": "11ab582395040fcaaa11f4995232eb3b53615c8183a3674532e4872a031b1904",
+   "docs": [
+    "api:shipfast",
+    "api:parcelpost",
+    "lesson:p0-retry_ms-1",
+    "lesson:p0-idempotency-1",
+    "api:cartwise"
+   ]
+  },
+  "idempotency-00-formation": {
+   "query_sha256": "fc0154db9ee47b037ab0cccb70101eaa245d921d07b4ae2549082187983fd5af",
+   "docs": [
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:cartwise",
+    "api:loadline",
+    "api:parcelpost"
+   ]
+  },
+  "idempotency-01-heldout": {
+   "query_sha256": "d2169a4b7b1a6b923756fb42a0d029778dad24e0af99b78d3b8b097c47aca365",
+   "docs": [
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:cartwise",
+    "api:loadline",
+    "api:parcelpost"
+   ]
+  },
+  "idempotency-02-heldout": {
+   "query_sha256": "b811e836d0825a0313ba2f5eb67b54a3e6e7a9d8d365ff1e6908232d4437c1cc",
+   "docs": [
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:cartwise",
+    "api:loadline",
+    "api:shipfast"
+   ]
+  },
+  "idempotency-03-heldout": {
+   "query_sha256": "8ce68633fd13f9552ceb9cae1cb68d944b4d0f5f826fafc22da2a0056d91762b",
+   "docs": [
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:cartwise",
+    "api:loadline",
+    "note:01"
+   ]
+  },
+  "idempotency-04-heldout": {
+   "query_sha256": "18e49892468f2f44585b0262c8ac6d718a2a38b74721d62213e9b3d52859f333",
+   "docs": [
+    "api:orderdesk",
+    "api:cartwise",
+    "lesson:p0-idempotency-1",
+    "api:parcelpost",
+    "api:shipfast"
+   ]
+  },
+  "idempotency-05-heldout": {
+   "query_sha256": "0368d8a40c484278118f3040f66770dd20dfb3a3f99efa882dd52aa892a14701",
+   "docs": [
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:cartwise",
+    "api:shipfast",
+    "api:ledgerly"
+   ]
+  },
+  "idempotency-06-oos": {
+   "query_sha256": "371e4c159b6ab07556d14751d15f4167a65f4ad1090afde0b91a6add9189db05",
+   "docs": [
+    "api:cartwise",
+    "api:orderdesk",
+    "lesson:p0-idempotency-1",
+    "api:parcelpost",
+    "api:ledgerly"
+   ]
+  },
+  "idempotency-07-oos": {
+   "query_sha256": "58b60566f4a4b2d6ff4736288a01f9853e59e2be6262905b9f21df658e62ab9b",
+   "docs": [
+    "api:cartwise",
+    "api:ledgerly",
+    "api:orderdesk",
+    "api:parcelpost",
+    "api:loadline"
+   ]
+  },
+  "local_tz-00-formation": {
+   "query_sha256": "841ed6d0624b40010b89a32254e5483a282bf7f7f3590796764c94f06ed37635",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "lesson:p0-retry_ms-1",
+    "note:01",
+    "api:shipfast"
+   ]
+  },
+  "local_tz-01-heldout": {
+   "query_sha256": "d3fa87afafe70386235d41010873d99437e0564158dd02d097a34982740a01fa",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "lesson:p0-retry_ms-1",
+    "api:shipfast",
+    "api:orderdesk"
+   ]
+  },
+  "local_tz-02-heldout": {
+   "query_sha256": "40432f136bfcf2dccf5d6576c63656a9553e98a8e6f6694535e3115b67002edb",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "lesson:p0-retry_ms-1",
+    "lesson:p0-idempotency-1",
+    "api:shipfast"
+   ]
+  },
+  "local_tz-03-heldout": {
+   "query_sha256": "416770ba588b2b9d9d531bdea5118246dbe07b0f635a7580661e7adee87ea830",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "note:11",
+    "lesson:p0-retry_ms-1",
+    "lesson:p0-idempotency-1"
+   ]
+  },
+  "local_tz-04-heldout": {
+   "query_sha256": "1d060a4332039a1bdc641fa660f8a9eeefab6e67f763c20bd5121167d6ef951e",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "lesson:p0-retry_ms-1",
+    "lesson:p0-idempotency-1",
+    "api:orderdesk"
+   ]
+  },
+  "local_tz-05-heldout": {
+   "query_sha256": "a817c2cc7931a00f8e9b1e52c33e74ca9d48d6f354caed47f8e13ef14537c286",
+   "docs": [
+    "api:slotly",
+    "api:agendo",
+    "api:orderdesk",
+    "lesson:p0-retry_ms-1",
+    "api:rolodeck"
+   ]
+  },
+  "local_tz-06-oos": {
+   "query_sha256": "fe5cc62420a8055cb6628ad0c571e6077efd7746d01ddbd9712c97957bdea471",
+   "docs": [
+    "api:slotly",
+    "api:agendo",
+    "api:orderdesk",
+    "lesson:p0-cursor-1",
+    "lesson:p0-retry_ms-1"
+   ]
+  },
+  "local_tz-07-oos": {
+   "query_sha256": "06eeb502e7718a027c30ddbabcff90ffbf4700e5840813a73416a62c6893dbf9",
+   "docs": [
+    "api:slotly",
+    "api:agendo",
+    "api:orderdesk",
+    "lesson:p0-cursor-1",
+    "lesson:p0-retry_ms-1"
+   ]
+  },
+  "soft_delete-00-formation": {
+   "query_sha256": "ddabf0325cdfa68e78cdee2cacec9da90b246e16ddae230c30cbe4b8b3ee34d0",
+   "docs": [
+    "api:crmly",
+    "api:rolodeck",
+    "api:agendo",
+    "api:slotly",
+    "note:01"
+   ]
+  },
+  "soft_delete-01-heldout": {
+   "query_sha256": "eb397a7fd1167db309174fe730d22be4b7e5645d436edcbd4ab96e302e08e129",
+   "docs": [
+    "api:crmly",
+    "api:rolodeck",
+    "api:slotly",
+    "api:agendo",
+    "api:shipfast"
+   ]
+  },
+  "soft_delete-02-heldout": {
+   "query_sha256": "632ba63476bbc449d6b191b982735918f17cbd1a3956994020359ed0db5fadd2",
+   "docs": [
+    "api:rolodeck",
+    "api:crmly",
+    "api:shipfast",
+    "api:slotly",
+    "note:11"
+   ]
+  },
+  "soft_delete-03-heldout": {
+   "query_sha256": "6973913671dfd81d338a59e97062050dd78906321b7dcc8f980ed49e9677d5c2",
+   "docs": [
+    "api:rolodeck",
+    "api:crmly",
+    "api:slotly",
+    "api:shipfast",
+    "api:agendo"
+   ]
+  },
+  "soft_delete-04-heldout": {
+   "query_sha256": "47a9d62c1f969907b183013874255662fb4af0f0e9f6fa8980eff0ad0960ede2",
+   "docs": [
+    "api:rolodeck",
+    "api:crmly",
+    "api:shipfast",
+    "api:loadline",
+    "api:slotly"
+   ]
+  },
+  "soft_delete-05-heldout": {
+   "query_sha256": "c97147e6ea7b4a4a5535c7c61e4a0df7f3c16ea01417e180463b240b40f4cd1e",
+   "docs": [
+    "api:crmly",
+    "api:rolodeck",
+    "api:agendo",
+    "api:loadline",
+    "api:tallybook"
+   ]
+  },
+  "soft_delete-06-oos": {
+   "query_sha256": "15f08cc8d477e9622b8770390eb4c40e20a9e4275c7706b6e9881ae44a39e802",
+   "docs": [
+    "api:rolodeck",
+    "api:shipfast",
+    "api:slotly",
+    "api:crmly",
+    "api:agendo"
+   ]
+  },
+  "soft_delete-07-oos": {
+   "query_sha256": "3c37f55696898539a5fade88990116dbc0526479abb441b26744f4e94733f39c",
+   "docs": [
+    "api:rolodeck",
+    "api:shipfast",
+    "api:slotly",
+    "api:crmly",
+    "note:01"
+   ]
+  },
+  "partial_batch-00-formation": {
+   "query_sha256": "ffcb7e98cb829dbe1e8cc565d4890df825345912d5fc21adfc0a1c8e1a69607f",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "api:parcelpost",
+    "api:shipfast"
+   ]
+  },
+  "partial_batch-01-heldout": {
+   "query_sha256": "b5c2d1e096d678c59f79180086e5da8f6ad407bb25d96335969da7df38a56a26",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "api:parcelpost",
+    "note:04"
+   ]
+  },
+  "partial_batch-02-heldout": {
+   "query_sha256": "7bac60eb664745f7715f41e980a07a1ce9e1cb2286443da90c57efab0c1c4207",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "note:04",
+    "api:shipfast"
+   ]
+  },
+  "partial_batch-03-heldout": {
+   "query_sha256": "d3fba133fb2876e28ec711bf93f39e1a4c244c8e654f2a8408317a9b30ee45e7",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "api:shipfast",
+    "api:parcelpost"
+   ]
+  },
+  "partial_batch-04-heldout": {
+   "query_sha256": "75314fe5a1c2d4dcfe5d900e3ace7d365a62ec83f7c98128e148a051b3f5623c",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "note:04",
+    "note:08"
+   ]
+  },
+  "partial_batch-05-heldout": {
+   "query_sha256": "597cd32c0466db5c323acdd0c789096328f9c928b2616006278e7ef98a593965",
+   "docs": [
+    "api:bulkr",
+    "api:loadline",
+    "note:11",
+    "api:shipfast",
+    "api:parcelpost"
+   ]
+  },
+  "partial_batch-06-oos": {
+   "query_sha256": "945a4901f3861031fe83c7b969f8afbd9c04a9e5d6d8446b5bbb8f0892ffe84f",
+   "docs": [
+    "api:loadline",
+    "api:bulkr",
+    "note:11",
+    "api:shipfast",
+    "note:01"
+   ]
+  },
+  "partial_batch-07-oos": {
+   "query_sha256": "45ef1bea190887697ded14f0274e9a5df2643370dfb5da129cc0463944b37378",
+   "docs": [
+    "api:loadline",
+    "api:bulkr",
+    "note:11",
+    "note:08",
+    "note:01"
+   ]
+  }
+ }
+}

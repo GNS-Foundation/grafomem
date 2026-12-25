@@ -1,13 +1,27 @@
-"""Probe: break each runner guard in a scratch copy and confirm its test goes red, then restore.
+"""Probe: break each runner guard in a scratch copy and confirm its test goes red, each in its own copy.
 Run from research/p0-governed-lesson:  python tests/probe_runner_guards.py
 Not collected by pytest (file name does not start with test_)."""
-import subprocess, sys, shutil, pathlib
-import tempfile, os
-src = pathlib.Path(__file__).resolve().parent.parent
-tmp = pathlib.Path(tempfile.mkdtemp()) / 'p0'
-shutil.copytree(src, tmp, ignore=shutil.ignore_patterns('__pycache__', 'runs'))
-os.chdir(tmp)
-root = pathlib.Path('.')
+import pathlib, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+SRC = pathlib.Path(__file__).resolve().parent.parent
+TESTS = ["tests/test_runner.py", "tests/test_calibration.py", "tests/test_mainrun.py"]
+
+
+def scratch() -> pathlib.Path:
+    """A copy with the same depth as the repository, because p0/store.py finds ../../src."""
+    top = pathlib.Path(tempfile.mkdtemp())
+    root = top / "research" / "p0-governed-lesson"
+    shutil.copytree(SRC, root, ignore=shutil.ignore_patterns('__pycache__', 'runs'))
+    (top / "src").symlink_to(SRC.parents[1] / "src")
+    return root
+
+
+def pytest_in(root, *args):
+    return subprocess.run([sys.executable, "-m", "pytest", *TESTS, "-q", "-p", "no:cacheprovider", *args],
+                          capture_output=True, text=True, cwd=root)
+
+
 M = [
  ("sandbox wrapper off", "p0/tools.py", 'str(SANDBOX), str(snip)', 'str(snip)', "test_sandbox_blocks_non_loopback"),
  ("turn limit off", "p0/agent.py", "if turns >= turn_limit:", "if False:", "test_turn_limit_counts"),
@@ -24,22 +38,40 @@ M = [
  ("lesson delivered outside its scope", "p0/lessons.py", "if x.scope == spec.family)", "if x.quirk_id == spec.quirk)", "test_lesson_and_sham_only_inside_scope"),
  ("edited lesson accepted", "p0/lessons.py", 'if sign.get("text_sha256") != text_sha256(e["statement"], e["sham"]):', "if False:", "test_edited_text"),
  ("unsigned lesson accepted", "p0/lessons.py", 'if not sign.get("by") or not sign.get("date"):', "if False:", "test_unsigned"),
- ("oracle sends the sham", "p0/context.py", "return lesson.statement", "return lesson.sham", "test_oracle_prompt_carries_the_lesson"),
+ ("oracle sends the sham", "p0/context.py", "return lesson.statement, {", "return lesson.sham, {", "test_oracle_prompt_carries_the_lesson"),
  ("gate decided per quirk", "p0/calibrate.py", 'return "PASS" if rates(scored).ok', 'return "PASS" if all(rates(scored, q).ok for q in QUIRKS)', "test_gate_is_pooled"),
  ("verdict on partial data", "p0/calibrate.py", 'return "INCOMPLETE"\n', "pass\n", "test_no_verdict_on_partial"),
  ("rerun adds extra reps", "p0/run.py", "not in done]", "is not None]", "test_calibrate_resumes"),
- ("estimate counted as calibration", "p0/calibrate.py", 'o.get("kind") != KIND or ', "", "test_estimate_runs_never_count"),
+ ("estimate counted as calibration", "p0/cells.py", 'o.get("kind") != kind or ', "", "test_estimate_runs_never_count"),
+ ("governed lesson loaded out of scope", "p0/store.py", 'if m.metadata["scope"] == family), None)', 'if True), None)', "test_lesson_and_sham_only_inside_scope"),
+ ("tombstone supplied to the model", "p0/store.py", 'if m.metadata["kind"] == "tombstone":', "if False:", "test_a4_prompt_is_the_a0_prompt"),
+ ("leaky tombstone not caught", "p0/leakage.py", '"store": sum(carries_text(lesson, t) for t in retrievable)', '"store": 0', "test_leaky_tombstone"),
+ ("revocation does nothing", "p0/store.py", "        self.refs[lesson.lesson_id] = self.backend.supersede(\n            old, ", "        self.refs[lesson.lesson_id] = (lambda *a: old)(\n            old, ", "test_a4_prompt_is_the_a0_prompt"),
+ ("preflight ignored", "p0/run.py", "        if problems:", "        if False:", "test_failed_preflight"),
+ ("retry_ms counted in K2 and K3", "p0/mainrun.py", "rates = task_rates(scored, PRIMARY)", "rates = task_rates(scored, PRIMARY + APART)", "test_retry_ms_never_moves"),
+ ("results on partial data", "p0/mainrun.py", "if set(scored) != want:", "if False:", "test_main_no_results_on_partial"),
+ ("leak in a transcript missed", "p0/mainrun.py", "if carried or NOTES_HEADING in msg or", "if", "test_report_finds_a_leak"),
+ ("stale retrieval accepted", "p0/retrieval.py", 'if row["query_sha256"] != _sha(render(spec)):', "if False:", "test_stale_retrieval"),
 ]
-ok = True
-for name, f, old, new, test in M:
-    p = root / f; orig = p.read_text()
+
+
+def probe(m) -> bool:
+    name, f, old, new, test = m
+    root = scratch()
+    p = root / f
+    orig = p.read_text()
     assert old in orig, (name, old)
     p.write_text(orig.replace(old, new, 1))
-    r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "tests/test_calibration.py", "-q", "-p", "no:cacheprovider", "-k", test], capture_output=True, text=True)
-    p.write_text(orig)
-    red = r.returncode != 0
-    ok &= red
-    print(("RED  (caught)" if red else "GREEN (MISSED)"), "-", name)
-r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_runner.py", "tests/test_calibration.py", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True)
-print("restored:", r.stdout.strip().splitlines()[-1])
-sys.exit(0 if ok else 1)
+    r = pytest_in(root, "-k", test)
+    shutil.rmtree(root.parents[1])
+    red = r.returncode == 1  # 1 = tests ran and failed; anything else (such as none selected) proves nothing
+    print(("RED  (caught)" if red else f"GREEN (MISSED, pytest exit {r.returncode})"), "-", name, flush=True)
+    return red
+
+
+with ThreadPoolExecutor(4) as ex:
+    caught = list(ex.map(probe, M))
+print(f"{sum(caught)} of {len(M)} caught")
+r = pytest_in(scratch())
+print("unbroken copy:", r.stdout.strip().splitlines()[-1])
+sys.exit(0 if all(caught) and r.returncode == 0 else 1)

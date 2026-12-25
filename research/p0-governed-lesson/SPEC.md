@@ -183,3 +183,34 @@ One schedule per row was planned. The extra schedules are unplanned repeats and 
 **What did not change:** the thresholds (10–60%, 30 pp), the tasks, metrics, budget, kill criteria, and the order in §3 and §5: Sonnet first, then the Haiku fallback, then K1.
 
 **Still open, each needing its own amendment before the main runs:** which quirks the main runs use, since three have no lesson; and whether a quirk at 0% without help (`retry_ms`) can be used.
+
+### Amendment 3 — 2026-12-25: calibration result, and the design of the main runs
+
+**Runs before this amendment:** the two calibrations below, and the unscored runs listed in Amendments 1 and 2. **No main run and no Q4 run.** Total spend so far: €3.92.
+
+| calibration (A0 vs oracle, 60 runs each) | pooled A0 | pooled oracle | gate | cursor A0 → oracle | idempotency A0 → oracle | cost |
+|---|---|---|---|---|---|---|
+| `claude-sonnet-5-5`, 2026-12-24 | 23/30 = 77% | 30/30 | **FAIL** | 8/15 → 15/15 | 15/15 → 15/15 | €1.83 |
+| `claude-haiku-5-5`, 2026-12-25 | 12/30 = 40% | 30/30 | **PASS** | 11/15 → 15/15 | 1/15 → 15/15 | €0.13 |
+
+The Haiku pass depends on pooling (Amendment 2): neither quirk passes on its own. Any report of the main runs says so. Three of Haiku's four cursor failures without help were on one task, so the reps are not independent evidence.
+
+**What is decided, before any main run**
+
+1. **Subject model:** `claude-haiku-5-5`, by the §3 fallback. It is fixed in the code.
+2. **Quirks.** `cursor` and `idempotency` (10 held-out tasks) decide K2 and K3. `retry_ms` (5 tasks) runs in the same schedule and is **reported apart**: it was not calibrated and scored 0/15 without help on Haiku, so counting it would inflate the headline. `local_tz`, `partial_batch` and `soft_delete` have no lesson and are not run.
+3. **Size.** Main: 15 tasks × A0–A4 × 3 reps = 225 runs, of which 150 decide K2 and K3. Q4: 6 out-of-scope tasks × A0, A3, A3-naive × 3 reps = 54 runs. This replaces the ~580 of §6. With 10 tasks, small differences between arms will stay unresolved.
+4. **A1 corpus and k.** The three lessons verbatim, one API doc per API family (12) and 12 general notes. The query is the full task prompt, k = 5. The retrieval is done once and frozen in `retrieval/a1.json`, so A1's contexts are fixed before any run. A first version (k = 3, shams included in the corpus) did not retrieve the lesson on 5 of the 15 tasks. It was changed before any model run, in the direction that makes the baseline stronger: A1 now gets the lesson on all 15.
+5. **A2, A3 and A4** use GRAFOMEM's `SUPERSESSION_CHAIN` reference backend and one loader. The loader selects by scope, so ranking plays no part. A tombstone is never supplied to the model, because it names the lesson and §6 counts the id as leakage.
+6. **Leakage check:** the lesson id, or any six consecutive words of the lesson, in what `retrieve()` still returns after revocation (text only; the tombstone may name the id) and in the prompt that was sent. The leaky-tombstone probe of §4.2 runs before every main and Q4 schedule, which refuses to start if the probe is not caught.
+7. **Analysis:** pass rates per task over 3 reps, then a paired bootstrap that resamples **tasks** (10,000 resamples, fixed seed, 95% percentile interval). No result is shown until every cell has a scored run.
+
+**What follows from the design, stated before the runs**
+
+- **A3's prompt is identical to the oracle's**, which scored 30/30. A3 is therefore expected near 100%, and K2 is unlikely to apply. The new information is in A3 against A1 and A2, and in A4 and Q4.
+- **A1 contains the same lesson among four other texts.** A3 − A1 therefore measures the effect of delivering the lesson without noise. If A1 is also near 100%, K3 applies.
+- **A4's prompt is identical to A0's, and so is A3's on out-of-scope tasks.** The deterministic checks carry Q3 and the scope claim of Q4. The pass rates there can only show sampling noise and are reported as such.
+
+**Not built:** the optional sub-arm A4-del (§4.2).
+
+**What did not change:** the K1–K5 thresholds, tasks, prompts, lessons, metrics, limits and budget.
