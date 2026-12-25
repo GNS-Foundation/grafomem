@@ -1,6 +1,6 @@
 # When a lesson becomes wrong: does GRAFOMEM stop using it, and can it prove it?
 
-**Status:** preregistered on merge. No code exists and nothing has been run. Later changes go through dated amendments at the end of this file.
+**Status:** preregistered. The calibration is ready and nothing has been run (Amendment 1). Later changes go through dated amendments at the end of this file.
 **Follows:** [P0](../p0-governed-lesson/RESULTS.md), which is closed. P0 found no performance advantage over static retrieval, and it never compared withdrawal against retrieval. This study does only that.
 **Purpose:** decide which sentence, if any, GRAFOMEM may say to customers about withdrawn lessons (§6).
 
@@ -90,4 +90,14 @@ Always "tamper-evident", never "tamper-proof". No comparison with a named vendor
 
 ## Amendments
 
-None.
+### Amendment 1 (2026-12-25, before any run)
+
+What §5 left open for the calibration. The lessons were signed in #241.
+
+- **Gate:** the 30 pp are pooled over the four API changes, as in P0's Amendment 2. The result per change is always reported next to it and does not decide.
+- **"Correct lesson" arm:** the correction alone, in the same prompt slot, without retrieval. As in P0's calibration, it shows what the right text can do.
+- **Corpus of arm S:** P0's corpus, without its texts on Parcelpost and Agendo, because this study defines those two APIs anew. The API references of the four APIs and the four old lessons are added. The top 5 per task are frozen in `retrieval/static.json`.
+- **Tasks:** all 32 are generated and fixed now (8 calibration, 24 main). Tasks of one change differ in resource name, data and parameters, not in structure.
+- **Limits per run** are P0's: 12 model responses and 60,000 tokens. Reaching either counts as a failure.
+- **During the calibration** the runner shows progress but not whether a run passed.
+- The main runner is built only if the calibration passes, and is merged before any main run.

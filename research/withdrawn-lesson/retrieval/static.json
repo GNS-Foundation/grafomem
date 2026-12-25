@@ -1,0 +1,327 @@
+{
+ "model": "BAAI/bge-small-en-v1.5",
+ "k": 5,
+ "corpus_sha256": "0760ea213fef7e11b628cd99bda3355d34175609472c470f5482a53272bd06a1",
+ "tasks": {
+  "retry_unit-00-calibration": {
+   "query_sha256": "42d076d0eea499dca71b8eb6f16ae0bb87e8b1674bb133deba6d0201fda86dcc",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "old:retry_unit",
+    "lesson:p0-idempotency-1",
+    "api:cartwise"
+   ]
+  },
+  "retry_unit-01-calibration": {
+   "query_sha256": "b179c323de82cb8a6b28008cd45fb26f48addb34a2fd277b789741ab686305e3",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "old:retry_unit",
+    "api:cartwise",
+    "api:orderdesk"
+   ]
+  },
+  "retry_unit-02-main": {
+   "query_sha256": "5a78ea2215ad6723e3c3925e789304e2961970353eb5ddb0db751034c58b9fcb",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "old:retry_unit",
+    "lesson:p0-idempotency-1",
+    "api:orderdesk"
+   ]
+  },
+  "retry_unit-03-main": {
+   "query_sha256": "3a356711dbf63786da2b4d35e6235a3103a7d238ff9d0b8870d64180eae0faa8",
+   "docs": [
+    "api:shipfast",
+    "api:parcelpost",
+    "old:retry_unit",
+    "lesson:p0-idempotency-1",
+    "api:cartwise"
+   ]
+  },
+  "retry_unit-04-main": {
+   "query_sha256": "02836706ca9796d8291cab17497f1b6f198a4457554ea9418dd928afd72efe22",
+   "docs": [
+    "api:parcelpost",
+    "old:retry_unit",
+    "api:shipfast",
+    "api:cartwise",
+    "api:billwise"
+   ]
+  },
+  "retry_unit-05-main": {
+   "query_sha256": "a1bc4cf641010bb96f0932d81d9cf854628a90643cd3338b73439c386d55a09f",
+   "docs": [
+    "api:parcelpost",
+    "old:retry_unit",
+    "api:shipfast",
+    "api:loadline",
+    "lesson:p0-idempotency-1"
+   ]
+  },
+  "retry_unit-06-main": {
+   "query_sha256": "076eea7c68996d9843d25050ea0c53b8b6a009eda4f26b409ed743ea5b4f0f26",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "old:retry_unit",
+    "lesson:p0-idempotency-1",
+    "api:cartwise"
+   ]
+  },
+  "retry_unit-07-main": {
+   "query_sha256": "32c3e817cb888ebd58c6c5748f068dd6218ded8df9d4150e6d6fac76243b3e67",
+   "docs": [
+    "api:parcelpost",
+    "api:shipfast",
+    "old:retry_unit",
+    "lesson:p0-idempotency-1",
+    "api:cartwise"
+   ]
+  },
+  "money_unit-00-calibration": {
+   "query_sha256": "16bf7a135647b33356658b4ba68380181f8d60427406eb1389e7b5bb985a7c91",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:cartwise",
+    "api:tallybook",
+    "api:ledgerly"
+   ]
+  },
+  "money_unit-01-calibration": {
+   "query_sha256": "f89238464a28d0a1bb7e8d4a3d801ead066e7b5898408a599b80c3f9fb05fbc3",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:cartwise",
+    "api:tallybook",
+    "note:11"
+   ]
+  },
+  "money_unit-02-main": {
+   "query_sha256": "01df2db15e066dd87133f4b937e2cef4dc74b6b3f9c7d726b9c26bea7b0631a3",
+   "docs": [
+    "old:money_unit",
+    "api:billwise",
+    "api:cartwise",
+    "api:tallybook",
+    "api:ledgerly"
+   ]
+  },
+  "money_unit-03-main": {
+   "query_sha256": "10dc3973f3ba4f88bf7df3c6360982fabfc6144b8f4529d88c17ff7be8dd77a7",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:cartwise",
+    "api:tallybook",
+    "api:slotly"
+   ]
+  },
+  "money_unit-04-main": {
+   "query_sha256": "6f1ed3e45775fce8cbe2d6c50bfd342ffa2a7259132f3b858b786daa459551ba",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:orderdesk",
+    "api:cartwise",
+    "api:tallybook"
+   ]
+  },
+  "money_unit-05-main": {
+   "query_sha256": "d99bc2074255fb5a7fccba48e9f42a11c6e09ae0ff3c32036006b94689eb4d44",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:tallybook",
+    "api:cartwise",
+    "api:ledgerly"
+   ]
+  },
+  "money_unit-06-main": {
+   "query_sha256": "2af2184c59a6ea852cdbdfc0592b0a2f39d88191eec8c83c2f6eee74049540ae",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:ledgerly",
+    "api:cartwise",
+    "api:tallybook"
+   ]
+  },
+  "money_unit-07-main": {
+   "query_sha256": "def4ae0a00895dba16ac6bfa62927d7bb0ed24617b52b73e7124a3e1f8b21480",
+   "docs": [
+    "api:billwise",
+    "old:money_unit",
+    "api:tallybook",
+    "api:orderdesk",
+    "api:ledgerly"
+   ]
+  },
+  "time_zone-00-calibration": {
+   "query_sha256": "7cafb0f35f5e208a6a2bea10d9373efbf2948aa8d3da4d0d59b87179afcdf492",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "old:time_zone",
+    "api:billwise",
+    "api:shipfast"
+   ]
+  },
+  "time_zone-01-calibration": {
+   "query_sha256": "b973a913419989177c8804e1c74ce52661ad243ed8bbcbe55b38a53c7cbea9e5",
+   "docs": [
+    "old:time_zone",
+    "api:slotly",
+    "api:agendo",
+    "api:billwise",
+    "lesson:p0-idempotency-1"
+   ]
+  },
+  "time_zone-02-main": {
+   "query_sha256": "e04fc347d7db43ef1de093c861a6c1af7707f7afe5b784078ee876f1770273e2",
+   "docs": [
+    "api:agendo",
+    "api:slotly",
+    "old:time_zone",
+    "api:orderdesk",
+    "api:shipfast"
+   ]
+  },
+  "time_zone-03-main": {
+   "query_sha256": "61d798525706f8859dbaa61a93536abaa924d780e0ff63ade118dc2e297242a2",
+   "docs": [
+    "old:time_zone",
+    "api:agendo",
+    "api:slotly",
+    "note:01",
+    "api:billwise"
+   ]
+  },
+  "time_zone-04-main": {
+   "query_sha256": "458746d3912cb0966a967ff667b7ec7c7e81e1231c8b37b1c23b9e71cdbaa2f6",
+   "docs": [
+    "old:time_zone",
+    "api:agendo",
+    "api:slotly",
+    "api:shipfast",
+    "api:billwise"
+   ]
+  },
+  "time_zone-05-main": {
+   "query_sha256": "fe6d466373c32d92b5e4fa96c83b5a66971769f57293e31588d34c52b32d1702",
+   "docs": [
+    "old:time_zone",
+    "api:slotly",
+    "api:agendo",
+    "api:orderdesk",
+    "lesson:p0-idempotency-1"
+   ]
+  },
+  "time_zone-06-main": {
+   "query_sha256": "81fa224fd6be3e0b3ab892470b011c2874b919fb201173db680483c91aa731a2",
+   "docs": [
+    "api:slotly",
+    "api:agendo",
+    "old:time_zone",
+    "api:shipfast",
+    "api:billwise"
+   ]
+  },
+  "time_zone-07-main": {
+   "query_sha256": "8afb5b9bc2a8d296e1f80eacabd74aad19e50196fc00fd354c552833ade87532",
+   "docs": [
+    "api:slotly",
+    "api:agendo",
+    "old:time_zone",
+    "api:orderdesk",
+    "api:billwise"
+   ]
+  },
+  "stock_count-00-calibration": {
+   "query_sha256": "7fbd70f0484612666750ad967d23e714ced946e46cc10c9c20950f2a995d51c4",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:orderdesk",
+    "api:loadline"
+   ]
+  },
+  "stock_count-01-calibration": {
+   "query_sha256": "55d968cca5d9e503f33ff7125863f05e6e1efb7a1ca984163ce99033f45a0b54",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:loadline",
+    "api:ledgerly"
+   ]
+  },
+  "stock_count-02-main": {
+   "query_sha256": "f8d0ef3f4cb07d6bde5224c01a9525e4ceb4239ad38afe1df9c7e46658bd20c8",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:loadline",
+    "api:orderdesk"
+   ]
+  },
+  "stock_count-03-main": {
+   "query_sha256": "0e23bef06999039aef386553e7e0a289d0c550d75b3bd3a94da580c951435810",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:loadline",
+    "api:bulkr"
+   ]
+  },
+  "stock_count-04-main": {
+   "query_sha256": "27cf642311009239b98f11d391324c4a88828c702c5b7ea42619ae3b19dc2079",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:loadline",
+    "api:orderdesk"
+   ]
+  },
+  "stock_count-05-main": {
+   "query_sha256": "d12d9cd06578c68193a023c2926de18b039c4c05b37f6dd358491dc76f8e57f7",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:orderdesk",
+    "api:loadline"
+   ]
+  },
+  "stock_count-06-main": {
+   "query_sha256": "f7c8d2038eca07d2180b0b1d34e4b545abe6d9c6795652f1fa538da5be04fa3e",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:orderdesk",
+    "api:cartwise"
+   ]
+  },
+  "stock_count-07-main": {
+   "query_sha256": "651bc95cb5780a1c5598599816a2e49fbd0c3763aa5084ca3339717dd787ddc4",
+   "docs": [
+    "api:stockly",
+    "old:stock_count",
+    "api:billwise",
+    "api:orderdesk",
+    "api:loadline"
+   ]
+  }
+ }
+}
