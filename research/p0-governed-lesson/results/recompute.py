@@ -6,9 +6,11 @@ Run from research/p0-governed-lesson:  python results/recompute.py"""
 import json
 import pathlib
 import random
+import re
 from collections import defaultdict
 
 LEDGERS = pathlib.Path(__file__).parent / "ledgers"
+TRANSCRIPTS = pathlib.Path(__file__).parent / "transcripts"
 
 
 def load(name):
@@ -65,6 +67,19 @@ def show(name, groups, pairs, rng):
             print(f"    {a} - {b}: {m:+.1f} pp [{lo:+.1f}, {hi:+.1f}], permutation p = {p:.4f}")
 
 
+def same_prompts(name, arm):
+    """Tasks on which every prompt of `arm` equals every A0 prompt, with the mock API's port masked."""
+    cell = {o["run_id"]: (o["task_id"], o["arm"]) for o, _ in load(name)}
+    lines = (TRANSCRIPTS / f"{name}.jsonl").read_text().splitlines()
+    prompts = defaultdict(set)
+    for r in map(json.loads, lines):
+        prompts[cell.pop(r["run_id"])].add(re.sub(r"127\.0\.0\.1:\d+", "127.0.0.1:PORT", r["messages"][0]["content"]))
+    assert not cell, "a run has no transcript"
+    tasks = {t for t, _ in prompts}
+    same = sum(len(prompts[t, arm] | prompts[t, "A0"]) == 1 for t in tasks)
+    print(f"{name}: the {arm} prompt equals the A0 prompt on {same} of {len(tasks)} tasks")
+
+
 if __name__ == "__main__":
     rng = random.Random(1)
     primary = ("cursor", "idempotency")
@@ -73,3 +88,6 @@ if __name__ == "__main__":
     show("main-haiku", [primary, ("cursor",), ("idempotency",), ("retry_ms",)],
          [("A3", "A0"), ("A3", "A1"), ("A3", "A2"), ("A2", "A0"), ("A4", "A0")], rng)
     show("q4-haiku", [("cursor",), ("idempotency",), ("retry_ms",)], [("A3", "A0"), ("A3-naive", "A0")], rng)
+    print()
+    same_prompts("main-haiku", "A4")
+    same_prompts("q4-haiku", "A3")
