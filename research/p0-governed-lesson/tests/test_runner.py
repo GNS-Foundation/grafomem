@@ -128,13 +128,13 @@ def test_provider_error_is_closed_as_infra_not_scored(tmp_path):
 
 # ---------------------------------------------------------------- context channel
 
-def test_a0_adds_nothing_and_other_arms_are_not_silently_a0(tmp_path):
+def test_a0_adds_nothing_and_unknown_arms_are_not_silently_a0(tmp_path):
     m = writes("aware")
     run_task(SOFT, "A0", 1, m, Ledger(tmp_path / "l.jsonl"), tmp_path)
     first = m.calls[0][0]["content"]
     assert context.NOTES_HEADING.strip() not in first
     assert context.NOTES_HEADING.strip() in context.compose("prompt", "some note")  # probe: the check can see it
-    for arm in ("A1", "A3", "A4", "nonsense"):
+    for arm in ("A5", "nonsense"):
         with pytest.raises(NotImplementedError):
             context.provider(arm)
 

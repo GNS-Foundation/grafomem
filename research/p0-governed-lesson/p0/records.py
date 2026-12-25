@@ -22,9 +22,9 @@ def utcnow() -> str:
 
 
 def runner_digest() -> str:
-    """Hash of every p0/*.py, so a record names the exact code that produced it."""
+    """Hash of every p0/*.py and the frozen A1 retrieval, so a record names exactly what produced it."""
     h = hashlib.blake2b(digest_size=16)
-    for p in sorted(P0_DIR.glob("*.py")):
+    for p in [*sorted(P0_DIR.glob("*.py")), P0_DIR.parent / "retrieval" / "a1.json"]:
         h.update(p.name.encode() + b"\0" + p.read_bytes())
     return h.hexdigest()
 

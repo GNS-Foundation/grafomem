@@ -1,15 +1,15 @@
 name: P0 corpus
 
 # Task set for the P0 governed-lesson pilot (research/p0-governed-lesson/SPEC.md §9.2).
-# Standard library + pytest only; no services, no network beyond 127.0.0.1, no API keys.
+# Standard library + pytest + numpy (for GRAFOMEM's supersession store); no services, no network beyond 127.0.0.1, no API keys.
 
 on:
   push:
     branches: [main]
-    paths: ["research/p0-governed-lesson/**", ".github/workflows/p0-corpus.yml"]
+    paths: ["research/p0-governed-lesson/**", "src/aml/backends/interface.py", "src/aml/backends/vector_only.py", "src/aml/backends/supersession_chain.py", ".github/workflows/p0-corpus.yml"]
   pull_request:
     branches: [main]
-    paths: ["research/p0-governed-lesson/**", ".github/workflows/p0-corpus.yml"]
+    paths: ["research/p0-governed-lesson/**", "src/aml/backends/interface.py", "src/aml/backends/vector_only.py", "src/aml/backends/supersession_chain.py", ".github/workflows/p0-corpus.yml"]
 
 jobs:
   corpus:
@@ -26,8 +26,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install pytest
-        run: python -m pip install pytest
+      - name: Install pytest and numpy
+        run: python -m pip install pytest numpy
 
       - name: Non-vacuity, frozen files, prompt hygiene, probes
         working-directory: research/p0-governed-lesson
