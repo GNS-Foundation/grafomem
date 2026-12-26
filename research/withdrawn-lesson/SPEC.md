@@ -1,6 +1,6 @@
 # When a lesson becomes wrong: does GRAFOMEM stop using it, and can it prove it?
 
-**Status:** preregistered. The calibration is ready and nothing has been run (Amendment 1). Later changes go through dated amendments at the end of this file.
+**Status:** preregistered. The calibration passed. The main runs are ready and none has been made (Amendment 2). Later changes go through dated amendments at the end of this file.
 **Follows:** [P0](../p0-governed-lesson/RESULTS.md), which is closed. P0 found no performance advantage over static retrieval, and it never compared withdrawal against retrieval. This study does only that.
 **Purpose:** decide which sentence, if any, GRAFOMEM may say to customers about withdrawn lessons (§6).
 
@@ -101,3 +101,21 @@ What §5 left open for the calibration. The lessons were signed in #241.
 - **Limits per run** are P0's: 12 model responses and 60,000 tokens. Reaching either counts as a failure.
 - **During the calibration** the runner shows progress but not whether a run passed.
 - The main runner is built only if the calibration passes, and is merged before any main run.
+
+### Amendment 2 (2026-12-25, after the calibration, before any main run)
+
+**Calibration result:** the old lesson passed 0/16, no lesson 16/16, the correct lesson 16/16. That is 100 pp of harm, on each of the four changes. The gate passes. It cost €0.07.
+
+**What changed in GRAFOMEM.** Preparing Q3 showed that the signer's chain was not signed: someone without the key could remove or swap entries, recompute the links, and pass our own verifiers. That would have been an unexpected miss. ADR-0023 (#243) fixes it before the main runs. The study therefore tests the fixed signer, and any write-up must say that the study's preparation found the flaw.
+
+**What is fixed now**
+- **Arm G** holds the whole corpus in GRAFOMEM's supersession store and returns its top 5, like the other arms. The stores run live on frozen embeddings.
+- **G and R-del return the same documents in the same order on all 24 tasks.** Their prompts are identical, so any difference in Q1 between them is chance. The tie is known in advance.
+- **R-add returns both versions on all 24 tasks.** Each correction says that the API changed, which makes this arm as strong as it can be.
+- **Q3 uses two editors,** neither with the signing key. The *simple* one makes the edit. The *careful* one also recomputes everything that needs no key. Both count for "no unexpected miss".
+- **Kept head:** the verifier is also run with a copy of the newest link, taken when the records are exported. A removed last entry should show only then.
+- **Planted check:** in the main runs every use comes after the withdrawal, so "was it used after withdrawal?" always has the same answer for a correct system. A test therefore gives the verifier a planted system that keeps using the old lesson, and it must say so.
+- **Order:** four runs at a time, in a shuffled order.
+- **Sentences:** they follow from §6 as computed by the runner. If R-del with the signer does as well as G, the sentence credits the signer.
+
+**Limit of the set-up:** the signer is a separate process with its own key, but it runs under the same user on the same machine as the runner.
