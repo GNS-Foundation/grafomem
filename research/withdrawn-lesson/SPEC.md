@@ -1,6 +1,6 @@
 # When a lesson becomes wrong: does GRAFOMEM stop using it, and can it prove it?
 
-**Status:** preregistered. The calibration passed. The main runs are ready and none has been made (Amendment 2). Later changes go through dated amendments at the end of this file.
+**Status:** preregistered. Finished on 2026-12-26: see [RESULTS.md](RESULTS.md). Later changes go through dated amendments at the end of this file.
 **Follows:** [P0](../p0-governed-lesson/RESULTS.md), which is closed. P0 found no performance advantage over static retrieval, and it never compared withdrawal against retrieval. This study does only that.
 **Purpose:** decide which sentence, if any, GRAFOMEM may say to customers about withdrawn lessons (§6).
 
