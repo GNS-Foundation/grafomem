@@ -1,6 +1,6 @@
 # Withdrawn-lesson study
 
-What happens when a lesson that was right becomes wrong. [SPEC.md](SPEC.md) has the design and the rules, and [LESSONS.md](LESSONS.md) has the signed texts.
+What happens when a lesson that was right becomes wrong. **Finished: [RESULTS.md](RESULTS.md).** [SPEC.md](SPEC.md) has the design and the rules, and [LESSONS.md](LESSONS.md) has the signed texts.
 
 ```
 python3 -m wl.run calibrate --dry-run   # free, scripted model
