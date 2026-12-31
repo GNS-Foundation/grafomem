@@ -8,12 +8,23 @@ Decision records referenced below live in `docs/decisions/`.
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-31
+
+Security fix for the ledger signer's log. Logs written by 0.7.0 still verify, without the new
+protection; upgrade the signer to get it.
+
 ### Fixed
 - **The ledger signer signs each receipt's place in the log (ADR-0023).** The hash chain itself is not
   signed, so an entry could be removed or moved and the hashes recomputed without the key, and
   `verify_entries` passed. Every v2 receipt now signs `log_seq` and `log_prev` in its basis, and
   `verify_entries` checks them. `verify_entries(..., head=(seq, entry_hash))` also shows removed
   trailing entries. v1 receipts and older logs verify as before, without this protection.
+  This covers observation receipts (`POST /v1/sign/observation`, ADR-0022) too.
+  `Receipt.attests()` leaves the two new pairs out; code that compares the whole basis text of a v2
+  receipt must allow them.
+
+### Added
+- `/v1/sign/health` reports `signs_position: true`, so a client can tell a signer with this fix from 0.7.0.
 
 ## [0.7.0] — 2026-12-23
 
