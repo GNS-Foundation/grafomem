@@ -8,7 +8,7 @@ Decision records referenced below live in `docs/decisions/`.
 
 ## [Unreleased]
 
-## [0.8.0] — unreleased
+## [0.8.0] — 2027-01-01
 
 Companion: `openai-agents-grafomem` 0.1.0, which needs this version.
 
@@ -21,6 +21,10 @@ Companion: `openai-agents-grafomem` 0.1.0, which needs this version.
 - In the core version, `FileReceiptLog` locks the file and reads its tail on every append, so several
   log objects or worker processes on one machine extend one chain (on Windows: one process only).
   `LocalReceiptSigner` requires a log and checks that it is usable before anything is deleted.
+
+### Fixed
+- `src/grafomem/LICENSE` held the old FSL-1.1 text. It is now the MIT licence, as the README and the package
+  metadata already said.
 
 ## [0.7.1] — 2026-12-31
 
