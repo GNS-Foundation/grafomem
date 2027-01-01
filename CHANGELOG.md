@@ -8,6 +8,20 @@ Decision records referenced below live in `docs/decisions/`.
 
 ## [Unreleased]
 
+## [0.8.0] — unreleased
+
+Companion: `openai-agents-grafomem` 0.1.0, which needs this version.
+
+### Added
+- **Receipt log and signers in the core package (ADR-0024).** New modules `grafomem.receipt_log`
+  (`FileReceiptLog`, `InMemoryReceiptLog`, `verify_log`) and `grafomem.receipt_signer`
+  (`LocalReceiptSigner`, `RemoteReceiptSigner`, `PendingReceipts`), MIT, so that adapters other than
+  LangGraph can use them. The entry format is the one `langgraph-checkpoint-grafomem` writes, and each
+  verifies the other's logs. That package keeps its own copy for now.
+- In the core version, `FileReceiptLog` locks the file and reads its tail on every append, so several
+  log objects or worker processes on one machine extend one chain (on Windows: one process only).
+  `LocalReceiptSigner` requires a log and checks that it is usable before anything is deleted.
+
 ## [0.7.1] — 2026-12-31
 
 Security fix for the ledger signer's log. Logs written by 0.7.0 still verify, without the new

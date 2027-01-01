@@ -268,6 +268,51 @@ jobs:
           GRAFOMEM_TEST_PG_DSN: postgresql://grafomem:dev@localhost:5432/grafomem
         run: |
           pytest adapters/langgraph-checkpoint-grafomem/tests/ -v -rs --tb=short | tee adapter-tests.log
+          # the same receipt code in core (ADR-0024), against this copy and the real signer
+          pytest --noconftest tests/test_receipt_modules.py -v -rs --tb=short | tee -a adapter-tests.log
+          if grep -q "SKIPPED" adapter-tests.log; then
+            echo "FAILED: an adapter test was skipped"
+            exit 1
+          fi
+
+  adapter-openai-agents:
+    # The OpenAI Agents SDK adapter, with Postgres (ADR-0024). Its own job because openai-agents and the
+    # server extra need different starlette versions. Any skipped test fails it.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: grafomem
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: grafomem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[runtime]"
+          pip install -e "adapters/openai-agents-grafomem[dev]"
+
+      - name: Run adapter tests (no skips allowed)
+        shell: bash
+        env:
+          GRAFOMEM_TEST_PG_DSN: postgresql://grafomem:dev@localhost:5432/grafomem
+        run: |
+          pytest adapters/openai-agents-grafomem/tests/ -v -rs --tb=short | tee adapter-tests.log
           if grep -q "SKIPPED" adapter-tests.log; then
             echo "FAILED: an adapter test was skipped"
             exit 1
