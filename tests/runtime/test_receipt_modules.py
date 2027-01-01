@@ -1,4 +1,7 @@
-"""grafomem.receipt_log / receipt_signer (ADR-0024)."""
+"""grafomem.receipt_log / receipt_signer (ADR-0024).
+
+In tests/runtime because the main suite puts the SDK, also named `grafomem`, first on the path.
+"""
 import multiprocessing
 import socket
 import threading

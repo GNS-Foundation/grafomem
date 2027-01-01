@@ -269,7 +269,7 @@ jobs:
         run: |
           pytest adapters/langgraph-checkpoint-grafomem/tests/ -v -rs --tb=short | tee adapter-tests.log
           # the same receipt code in core (ADR-0024), against this copy and the real signer
-          pytest --noconftest tests/test_receipt_modules.py -v -rs --tb=short | tee -a adapter-tests.log
+          pytest --confcutdir=tests/runtime tests/runtime/test_receipt_modules.py -v -rs --tb=short | tee -a adapter-tests.log
           if grep -q "SKIPPED" adapter-tests.log; then
             echo "FAILED: an adapter test was skipped"
             exit 1
