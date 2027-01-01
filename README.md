@@ -69,6 +69,7 @@ Agent memory today is a JSON blob you have to trust. GRAFOMEM makes it evidence:
 ## Integrations
 
 - **LangGraph** — the quickstart above. → [docs](https://docs.grafomem.com/integrations/langchain)
+- **OpenAI Agents SDK** — wrap the session you already use, and get a signed receipt when you erase it. → [README](adapters/openai-agents-grafomem/README.md)
 - **Claude / MCP** — expose governed memory as MCP tools. → [docs](https://docs.grafomem.com/integrations/claude-mcp)
 - **Reference server** — a REST + MCP server (`grafomem[server]` extra); a hosted instance runs live at [api.grafomem.com](https://api.grafomem.com/healthz). → [self-hosting docs](https://docs.grafomem.com/server/self-hosting)
 
@@ -81,6 +82,7 @@ Governed memory is the evidence substrate for something larger: **Capability-Gro
 - Runtime: **MIT** → [LICENSE](LICENSE)
 - GMP specification (`docs/gmp-spec-v0.2.md`) and conformance suite (`src/aml/eval/conformance.py`, `harness.py`, `metrics.py`): **Apache-2.0** → [LICENSE-APACHE](LICENSE-APACHE)
 - LangGraph checkpointer (`langgraph-checkpoint-grafomem`, under `adapters/`): **Apache-2.0**
+- OpenAI Agents SDK adapter (`openai-agents-grafomem`, under `adapters/`): **Apache-2.0**
 
 ---
 
