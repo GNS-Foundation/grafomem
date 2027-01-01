@@ -5,7 +5,7 @@ A drop-in LangGraph checkpointer that wraps the saver you already use and adds t
 - **every checkpoint is Ed25519-signed** (tamper-evident — a modified checkpoint fails verification on load), and
 - **`delete_thread` emits a signed erasure receipt**, appended to an append-only, hash-chained log.
 
-It's **Fair Source** — free to self-host and modify, your own signing keys, no cloud dependency.
+It's licensed under **Apache-2.0**: free to self-host and modify, your own signing keys, no cloud dependency.
 
 ```bash
 pip install langgraph-checkpoint-grafomem
@@ -16,9 +16,10 @@ pip install langgraph-checkpoint-grafomem
 It wraps your existing saver; nothing else about how you build changes.
 
 ```python
+import json
 import sqlite3
 from langgraph.checkpoint.sqlite import SqliteSaver
-from grafomem_checkpoint import GrafomemSerializer, GrafomemCheckpointSaver
+from grafomem_checkpoint import GrafomemSerializer, GrafomemCheckpointSaver, receipt_to_dict
 
 conn = sqlite3.connect("memory.db", check_same_thread=False)
 inner = SqliteSaver(conn, serde=GrafomemSerializer(private_key, key_id=key_id, trusted_keys=trusted_keys))
@@ -29,7 +30,7 @@ graph = builder.compile(checkpointer=saver)
 saver.delete_thread("user-123")
 receipt = saver.last_receipt("user-123")
 assert receipt.verify(public_key)   # signed proof of the erasure transition
-print(receipt.to_json())
+print(json.dumps(receipt_to_dict(receipt), indent=2))
 ```
 
 ## The erasure receipt

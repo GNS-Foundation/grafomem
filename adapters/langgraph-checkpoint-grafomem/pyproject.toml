@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=77.0.3"]  # first version that reads an SPDX `license` string
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,7 +11,7 @@ dependencies = [
     "langgraph-checkpoint",
     "grafomem[runtime]>=0.7.0"
 ]
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 authors = [
     { name = "Ulissy s.r.l.", email = "hello@grafomem.com" }
 ]

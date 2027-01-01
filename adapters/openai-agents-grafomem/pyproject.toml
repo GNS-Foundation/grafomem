@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]  # first version that reads an SPDX `license` string
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,7 +12,7 @@ dependencies = [
     "openai-agents>=0.30,<1",
     "grafomem[runtime]>=0.8.0",
 ]
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 authors = [
     { name = "Ulissy s.r.l.", email = "hello@grafomem.com" }
 ]

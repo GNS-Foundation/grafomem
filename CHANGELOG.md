@@ -8,6 +8,11 @@ Decision records referenced below live in `docs/decisions/`.
 
 ## [Unreleased]
 
+### Changed
+- The package metadata declares the licence as an SPDX expression (`License-Expression: MIT AND
+  Apache-2.0`) instead of the `license` table and licence classifiers, which setuptools stops
+  supporting on 18 February 2027. Building from source needs `setuptools` ≥ 77.0.3.
+
 ## [0.8.0] — 2027-01-01
 
 Companion: `openai-agents-grafomem` 0.1.0, which needs this version.
