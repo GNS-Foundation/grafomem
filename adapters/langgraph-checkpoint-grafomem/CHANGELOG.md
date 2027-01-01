@@ -10,6 +10,12 @@ All notable changes to `langgraph-checkpoint-grafomem` are documented here.
   log could recompute them and `verify_log` passed. It now checks the signed place of receipts that
   carry one (from a ledger signer with ADR-0023), and takes an optional `head=(seq, entry_hash)` kept
   from an earlier look. Logs of receipts signed in your own process need `head`.
+- **README.** It called the package "Fair Source"; the licence is Apache-2.0. The usage example called
+  `receipt.to_json()`, which does not exist; it now uses `receipt_to_dict`.
+
+### Changed
+- The package metadata declares the licence as an SPDX expression (`License-Expression: Apache-2.0`).
+  Building from source needs `setuptools` ≥ 77.0.3.
 
 ## [1.4.0] — 2026-12-23
 
